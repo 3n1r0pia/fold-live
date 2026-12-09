@@ -1,0 +1,111 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Fold Live</string>
+
+    <!-- Main screen: three tabs -->
+    <string name="ui_tab_home">Home</string>
+    <string name="ui_tab_effect">Effect</string>
+    <string name="ui_tab_more">More</string>
+    <string name="ui_animation">Fold animation</string>
+    <string name="ui_your_glass">Your glass</string>
+    <string name="ui_glass_clear">Clear</string>
+    <string name="ui_glass_blur">Blur</string>
+    <string name="ui_glass_liquid">Liquid</string>
+    <string name="ui_licenses">Open-source licenses</string>
+    <string name="check_shizuku">Shizuku</string>
+    <string name="check_shizuku_help">Start Shizuku and allow Fold Live</string>
+    <string name="check_folio">Folio</string>
+    <string name="check_folio_help">Folio is not your Home app or is not answering</string>
+    <string name="check_folio_missing">Folio is not installed</string>
+    <string name="check_folio_not_home">Folio is installed but is not your default Home app</string>
+    <string name="check_folio_download">Download Folio</string>
+    <string name="check_folio_choose_home">Choose Folio as Home app</string>
+    <string name="check_folio_contact">Contact the developer</string>
+    <string name="check_folio_contact_text">The connection to Folio does not work. We suggest contacting the developer.</string>
+    <string name="folio_card_title">Folio connection</string>
+    <string name="folio_gate_title">Folio is required</string>
+    <string name="folio_gate_text">Fold Live is designed to work only with Folio. Tap the button to check whether Folio is installed. If it is not, the download page opens; if it is, setup continues.</string>
+    <string name="folio_gate_button">Check Folio</string>
+    <string name="check_device">Device access</string>
+    <string name="check_device_permissions">Some permissions are missing</string>
+    <string name="ui_advanced">Advanced</string>
+    <string name="ui_advanced_subtitle">Shape, hinge and timing controls.</string>
+    <string name="ui_advanced_warning_title">Advanced controls</string>
+    <string name="ui_advanced_warning">Changing these settings can make the effect look less realistic. You can always restore them with the Reset buttons.</string>
+    <string name="ui_advanced_accept">I understand</string>
+    <string name="ui_glass">Glass</string>
+    <string name="ui_glass_subtitle">The material drawn over your screen while folding.</string>
+    <string name="ui_motion">Motion</string>
+    <string name="ui_shape">Shape</string>
+    <string name="ui_shape_subtitle">How the picture stretches as you fold, set separately for each screen.</string>
+    <string name="ui_cover_screen">Cover</string>
+    <string name="ui_inner_screen">Inner</string>
+    <string name="ui_hinge">Hinge &amp; timing</string>
+    <string name="ui_hinge_subtitle">When the animation starts and ends.</string>
+    <string name="ui_connection">Permissions &amp; connection</string>
+    <string name="ui_power_privacy">Power &amp; privacy</string>
+    <string name="ui_about">About</string>
+    <string name="ui_made_by">A project by 3n1r0pia</string>
+    <string name="ui_disclaimer">Fold Live is an open-source project, provided \"as is\" without warranties. Use it at your own risk. To the extent permitted by applicable law, the authors and contributors are not liable for device damage, data loss, malfunctions, or other harm arising from its use. Not affiliated with or endorsed by Samsung.</string>
+    <string name="ui_reset">Reset</string>
+
+    <!-- Main screen: Liquid Glass on/off and its shape sliders (shown while it is on) -->
+    <string name="liquid_glass_toggle">Liquid Glass</string>
+    <string name="liquid_glass_toggle_help">Adds edge refraction, a bright glass rim and slight color dispersion to the fold. Width and intensity appear below while it is on. On by default.</string>
+    <string name="glass_lab_width">Liquid Glass width</string>
+    <string name="glass_lab_intensity">Intensity (strength)</string>
+    <string name="liquid_glass_reset">Reset Liquid Glass shape</string>
+
+    <!-- Main screen: shown only while something is missing -->
+    <string name="permissions_needed_title">Permissions needed</string>
+    <string name="permissions_needed_subtitle">Fold Live needs these to animate your folds.</string>
+    <string name="missing_consent">Privacy consent (accessibility use and screen processing)</string>
+    <string name="missing_overlay">Display over other apps</string>
+    <string name="missing_accessibility">Fold Live accessibility service</string>
+    <string name="permissions_fix">Fix now</string>
+
+    <!-- Advanced: keep-awake and privacy controls -->
+    <string name="keep_awake_title">Keep cover awake on close</string>
+    <string name="keep_awake_help">Optional. Changes Samsung\'s fold-lock setting and briefly keeps the screen awake while closing, so the cover shows your app instead of the lock screen. May increase battery use. The power button still locks the phone. Turning it off restores your previous Samsung setting. Requires authorized Shizuku.</string>
+    <string name="keep_awake_still_locking">Still locking? In Samsung Settings search \"Lock when folded\" and turn it off.</string>
+    <string name="privacy_consent">Privacy &amp; consent</string>
+    <string name="stop_all">Stop all</string>
+
+    <!-- Advanced: Motion glass (both screens, one switch) -->
+    <string name="motion_glass_title">Motion glass</string>
+    <string name="motion_glass_help">Tilt your phone during the fold to change the glass perspective, on both the cover and the inner screen. Sliders for each screen appear below while it is on. Off by default.</string>
+    <string name="motion_glass_inner_sensitivity">Inner screen sensitivity</string>
+    <string name="motion_glass_cover_sensitivity">Cover screen sensitivity</string>
+    <string name="motion_glass_smoothing">Motion smoothing</string>
+    <string name="motion_glass_recenter">Recenter</string>
+    <string name="motion_glass_reset">Reset motion glass</string>
+
+    <!-- Advanced: hinge jitter tolerance (0-4 degrees, both ends) -->
+    <string name="hinge_jitter_title">Hinge jitter tolerance</string>
+    <string name="hinge_jitter_help">Ignores small hinge wobbles when the phone is closed or fully open, so the animation does not start by mistake. The same number of degrees is added at both ends. 0° starts right at the thresholds. Default: 2°.</string>
+    <string name="hinge_jitter_now">Opening starts at %1$d°; closing from fully open starts at %2$d°.</string>
+    <string name="hinge_jitter_reset">Reset tolerance</string>
+
+    <string name="blur_glass_toggle">Blur Glass</string>
+    <string name="blur_glass_toggle_help">Frosted blur on the fold animation. It cannot be used together with Liquid Glass: turning one on turns the other off. When on, a slider sets the amount (default 75%).</string>
+    <string name="diag_logging_title">Record diagnostic logs</string>
+    <string name="diag_logging_help">Writes lifecycle events and the fold journal to storage so a problem can be investigated. Turn it on only while testing: it adds disk work on every fold. Off by default.</string>
+
+    <!-- Diagnostics card (bottom of the main screen) -->
+    <string name="diagnostics_title">Diagnostics</string>
+    <string name="diagnostics_subtitle">Live status and reports for testing. Reports stay on your phone until you paste them somewhere.</string>
+    <string name="diagnostics_copy_report">Copy status report</string>
+    <string name="diagnostics_health_report">With health history</string>
+    <string name="diagnostics_connection_report">Connection report</string>
+    <string name="diagnostics_animation_report">Copy animation report</string>
+    <string name="diagnostics_engine_benchmark">Copy engine benchmark</string>
+    <string name="diagnostics_engine_benchmark_clear">Clear benchmark</string>
+    <string name="diagnostics_images_title">Fold image recording</string>
+    <string name="diagnostics_images_help">Arm, then fold 6 times on Home or in an app and leave the phone still for 10 seconds. Saves images of both screens during each fold (about 4 per second) with a timeline. Adds load while recording. Images contain your screen content: check them before sharing. Arming lasts 10 minutes.</string>
+    <string name="diagnostics_arm">Arm next 6 folds</string>
+    <string name="diagnostics_clear">Clear images</string>
+    <string name="diagnostics_save_zip">Save ZIP to Downloads</string>
+    <string name="diagnostics_share">Share images</string>
+    <string name="diagnostics_ghost_title">Drawing test</string>
+    <string name="diagnostics_ghost_help">Fold in a full-screen app. Raw capture shows the captured image without the glass effect; Solid magenta covers the animated area (no text should show through). Choose Normal animation when done; resets when the app restarts.</string>
+</resources>

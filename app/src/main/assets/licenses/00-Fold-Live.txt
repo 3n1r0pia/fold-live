@@ -1,0 +1,5 @@
+Fold Live
+Copyright (c) 2026 3n1r0pia
+MIT License
+
+The notices below apply to open-source components included in Fold Live.

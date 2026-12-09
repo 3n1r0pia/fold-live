@@ -1,0 +1,39 @@
+# Fold Live privacy policy
+
+Effective December 5, 2026. Developer: 3n1r0pia. This policy covers Fold Live.
+
+## Screen processing and accessibility
+
+After separate affirmative consent, Fold Live uses an authorized Shizuku helper to capture displayed app and Home content while fold animation is enabled and the phone is unlocked. Screen content can include personal information. Frames are processed locally in memory for the glass fold animation; Fold Live does not save screen recordings or upload captured frames. Protected/secure captures are rejected. This privileged route does not use Android's MediaProjection permission dialog.
+
+The AccessibilityService hosts non-interactive animation overlays across both displays, including over other apps. It does not retrieve node text, perform gestures, or automate taps. Fold Live is not designed as an accessibility tool for users with disabilities. No accessibility data is transmitted to the developer.
+
+## Privileged access and device changes
+
+Fold Live connects through Shizuku (Shizuku+ is recommended). Users install and authorize it separately. The helper reads filtered Samsung wallpaper/hinge data and controls supported display handoffs. Setup applies Samsung's interactive fold wallpaper to both HOME screens after explanation and user authorization, because it provides the hinge angle. Optional keep-awake changes Samsung's fold-lock setting and uses a bounded closing wake hold. These capabilities operate locally.
+
+## Settings and diagnostics
+
+Preferences, consent choices and diagnostic reports remain locally until replaced, cleared, or the app is uninstalled. Routine animation frames are held in memory and not retained.
+
+Arming fold image recording explicitly saves bounded local images of both screens during the next folds. Exported ZIPs can contain visible app, icon and widget content; inspect them before sharing. Nothing is automatically uploaded.
+
+Diagnostics can contain device/build information, hinge angles, display state, helper errors, app task/component names and timing. The health history is bounded to 288 samples; samples older than 24 hours are removed when a new sample is added. The fold metadata journal retains up to six app processes across restarts with bounded segments. It records no screenshots unless image recording is explicitly armed. Shell-owned diagnostics may be retained under `/data/local/tmp/fold-live-b8-*`; older session folders are pruned when a new session starts, and clearing app storage does not delete them. Reports remain local unless you explicitly copy, export or share them. Copies in your clipboard, Downloads, or another app must be deleted separately.
+
+## Collection, sharing and external services
+
+Fold Live has no account system, advertising SDK, analytics service, donation prompts or automatic server-upload feature. It does not sell personal data. Links may open external services such as GitHub or Shizuku documentation, which have their own privacy practices.
+
+## Your choices and deletion
+
+Open Privacy & consent (in Advanced) to decline or withdraw either consent or stop all Fold Live background work; keep-awake is switched in Advanced. Stop all disables animation and keep-awake supervision and keeps your settings. If authorized access is available, Fold Live attempts to restore the fold-lock setting saved before its first opted-in change, provided another app or user has not changed it meanwhile; otherwise check Samsung's Lock when folded setting yourself.
+
+Revoke Shizuku authorization in Shizuku and accessibility/overlay permissions in Android Settings if desired. Stopping does not restore the previous Samsung home wallpaper automatically: select another wallpaper in Samsung Settings. Clear Fold Live's app storage or uninstall it to delete its preferences and diagnostic files.
+
+## Contact and updates
+
+For privacy questions, open an issue at https://github.com/3n1r0pia/fold-live/issues without posting sensitive screen content. Policy changes will be included in the app.
+
+## Licenses
+
+Fold Live includes open-source software. The copyright notices and license texts are in the app under More, About, Open-source licenses.
