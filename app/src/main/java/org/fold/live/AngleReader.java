@@ -84,7 +84,8 @@ public class AngleReader extends Binder {
    float effectiveAngle=Float.isFinite(closedFiltered)?openHingeGate.filter(closedFiltered,openThreshold,HingeJitterSettings.openMargin(jitterCode),angleFresh):Float.NaN;
    closureState.sample(angle,effectiveAngle,last>0&&heartbeat-last<750,dual,unlocked);
    boolean effectAllowed=animationMode.update(behavior,effectiveAngle,last>0&&heartbeat-last<750)&&b8Thermal<3;
-   hingePause.update(appEnabled&&probeRequest==0,heartbeat,last,effectiveAngle,openThreshold,primaryInner?1:2,b8Selected?2:dual?1:0,pauseResumeMovement,unlocked&&effectAllowed);
+   /* The animation stops on a still hinge only when the user turned that on; otherwise it just stays frozen. */
+    hingePause.update(appEnabled&&probeRequest==0&&pauseResumeMovement,heartbeat,last,effectiveAngle,openThreshold,primaryInner?1:2,b8Selected?2:dual?1:0,pauseResumeMovement,unlocked&&effectAllowed);
    boolean stationary=hingePause.held();
    appEnabled=appEnabled&&effectAllowed;
    rotation.diagnostics(b8Presentation!=null&&b8Presentation.getBoolean("rotationDiagnostic"));

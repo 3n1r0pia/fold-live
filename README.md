@@ -1,6 +1,6 @@
 ![Fold Live](docs/banner.png)
 
-# Fold Live 1.0 · Folio edition
+# Fold Live 1.1 · Folio edition
 
 > **Fold Live is designed to work only with [Folio](https://github.com/3n1r0pia/folio/releases/latest).**
 > Folio must be installed and set as your default Home app. Download it from the [Folio releases page](https://github.com/3n1r0pia/folio/releases/latest).
@@ -17,6 +17,7 @@ A glass folding animation that plays on both screens while you open and close yo
 - **Blur Glass:** frosted blur with an amount slider; it spreads across the whole cover screen.
 - Smooth on both screens (about 110 frames per second in our tests on the Fold 8).
 - Window corners match the **rounded screen corners you set in Folio**.
+- Hold the hinge still and the picture stays frozen (for up to 30 seconds). Turn on **Stop animation when held still** to return to the normal screen after a delay you choose (0.5–5 seconds); it starts again when you move the hinge.
 
 **Folio integration**
 - Uses a picture of Folio's own Home, so the incoming screen is never black.

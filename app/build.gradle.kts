@@ -2,7 +2,7 @@ plugins { id("com.android.application"); id("org.jetbrains.kotlin.android"); id(
 android {
  namespace = "org.fold.live"
  compileSdk = 36
- defaultConfig { manifestPlaceholders["appLabel"]="Fold Live"; applicationId = "org.foldlive"; minSdk = 34; targetSdk = 36; versionCode = 1370; versionName = "1.0 Folio edition" }
+ defaultConfig { manifestPlaceholders["appLabel"]="Fold Live"; applicationId = "org.foldlive"; minSdk = 34; targetSdk = 36; versionCode = 1371; versionName = "1.1 Folio edition" }
  flavorDimensions += "distribution"
  productFlavors {
   create("github") { dimension="distribution"; buildConfigField("boolean","IS_PLAY","false") }

@@ -242,9 +242,9 @@ class MainActivity:ComponentActivity(){
         TextButton(onClick={motionInnerStrength=1f;motionCoverStrength=1f;motionSmoothing=90f;prefs.edit().putFloat("motion_glass_inner_strength",1f).putFloat("motion_glass_cover_strength",1f).putFloat("motion_glass_smoothing",90f).apply();MotionGlass.recenter()}){Text(stringResource(R.string.motion_glass_reset))}
        }
       }
-      SwitchRow("Resume paused animation after angle movement",resumePauseMovement,help="Off by default. Hold still half-folded to finish on the native screen. Continue to either endpoint without restarting the animation; crossing 90° changes only the native screen. The next fold/unfold can animate. At exactly 90°, the active screen is kept. Turn on to resume after 5° of movement instead."){resumePauseMovement=it;booleanSetting(HingePausePolicy.RESUME_MOVEMENT_KEY,it)}
-      if(resumePauseMovement)SliderRow("Hold delay","%.1f s".format(holdDelay),holdDelay,.5f..5f,{holdDelay=it},{prefs.edit().putInt(HingePausePolicy.HOLD_KEY,(holdDelay*10).roundToInt()*100).apply()},
-       help="How long the phone must stay still half-folded before the animation finishes on the normal screen. Default: 1.5 s.",onReset={holdDelay=1.5f;prefs.edit().putInt(HingePausePolicy.HOLD_KEY,HingePausePolicy.HOLD_MS.toInt()).apply()})
+      SwitchRow("Stop animation when held still",resumePauseMovement,help="Off by default: the animation stays frozen while the hinge is still. On: after the delay below it ends on the normal screen, and starts again when you move the hinge by 5°."){resumePauseMovement=it;booleanSetting(HingePausePolicy.RESUME_MOVEMENT_KEY,it)}
+      if(resumePauseMovement)SliderRow("Stop delay","%.1f s".format(holdDelay),holdDelay,.5f..5f,{holdDelay=it},{prefs.edit().putInt(HingePausePolicy.HOLD_KEY,(holdDelay*10).roundToInt()*100).apply()},
+       help="How long the hinge must stay still before the animation stops. Default: 1.5 s.",onReset={holdDelay=1.5f;prefs.edit().putInt(HingePausePolicy.HOLD_KEY,HingePausePolicy.HOLD_MS.toInt()).apply()})
      }
 
      // Shape, hinge and timing sliders stay hidden until the Advanced switch is on (their saved values still apply).
