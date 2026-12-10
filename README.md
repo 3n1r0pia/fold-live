@@ -80,6 +80,10 @@ JDK 21, Android SDK 36: `./gradlew assembleGithubDebug`. For a signed release se
 
 Please [open an issue](https://github.com/3n1r0pia/fold-live/issues) with your phone model, Android version and a short description.
 
+## Support
+
+Fold Live is free. If you enjoy it, you can [buy me a coffee on Ko-fi](https://ko-fi.com/3ntr0pia). Donations are optional and unlock nothing.
+
 ## License
 
 MIT, copyright (c) 2026 3n1r0pia: see [LICENSE](LICENSE). Third-party components and their copyright notices: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
