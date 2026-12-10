@@ -694,7 +694,8 @@ internal object B8Presentation {
   override var committedPhysical="";private set
   override var committedFrame:GlassFrame?=null;private set
   private val choreographer=Choreographer.getInstance()
-  private val draw=Choreographer.FrameCallback{queued=false;render()}
+  private var vsyncNanos=0L;private var drawnVsyncNanos=0L /* vsync timestamps of this and the last drawn frame */
+  private val draw=Choreographer.FrameCallback{vsyncNanos=it;queued=false;render()}
   private val motion=ScreenshotMotionPolicy()
   private val tilt=FloatArray(2)
   private val motionListener:()->Unit={
@@ -757,12 +758,13 @@ internal object B8Presentation {
    if(!visual.isFinite()||!animate)visual=raw
    val inner=minOf(width,height).toFloat()/maxOf(width,height)>.7f
    visual=FrameSmoothing.start(visual,raw,inner,true,prefs.getBoolean("startup_easing",true))
-   visual=FrameSmoothing.handoffStep(visual,raw,if(drawnAt==0L)8.33f else (now-drawnAt).toFloat(),FrameSmoothing.DEFAULT_MS,sessionOpenAngle)
+   val stepMs=if(drawnAt==0L)8.33f else FrameSmoothing.frameIntervalMs(drawnVsyncNanos,vsyncNanos,producer.preferredFrameRate)
+     visual=FrameSmoothing.handoffStep(visual,raw,stepMs,FrameSmoothing.DEFAULT_MS,sessionOpenAngle)
    gap=maxOf(gap,B8RenderPolicy.movingGap(now,drawnAt,animated&&B8RenderPolicy.needsAnimation(visual,raw)))
    val renderedAngle=visual;val pauseToken=pauseReturnAt
    val returnFrame=pauseAnimation.frame(pauseToken,now,if(pauseToken>0&&committedAngle.isFinite())committedAngle else renderedAngle,inner,sessionOpenAngle)
    val pose=returnFrame.pose
-   val epoch=geometryEpoch;val serial=pipeline.begin(now);val motionRevision=motion.revision();drawnAt=now;angle=raw
+   val epoch=geometryEpoch;val serial=pipeline.begin(now);val motionRevision=motion.revision();drawnAt=now;drawnVsyncNanos=vsyncNanos;angle=raw
    fun needsNextFrame()=frame!==(heldPanels[physical]?:original)||
     animate&&(B8RenderPolicy.needsAnimation(pose,LiveAngles.currentAngle())||motion.changedSince(motionRevision))||previewAnimating(physical)||pauseAnimating()
    val accepted=producer.draw({canvas->

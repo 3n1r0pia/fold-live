@@ -5,6 +5,12 @@ package org.fold.live;
 public final class HingePausePolicy {
  public static final long HOLD_MS=1500, EASE_MS=280, FADE_MS=160;
  private static final float STILL_DEGREES=5f, RESUME_DEGREES=5f;
+ public static final String HOLD_KEY="hinge_pause_hold_ms";
+ public static final int MIN_HOLD_MS=500, MAX_HOLD_MS=5000;
+ public static int holdDuration(int value){return Math.max(MIN_HOLD_MS,Math.min(MAX_HOLD_MS,value));}
+ private int holdMs=(int)HOLD_MS;
+ /** A new duration starts a fresh observation; an already completed pause stays completed. */
+ public void setHold(int value){int next=holdDuration(value);if(next!=holdMs){holdMs=next;since=-1;}}
  private long since=-1,lastSample=-1,heldAt;
  private float anchor=Float.NaN,low=Float.NaN,high=Float.NaN;
  public static final String RESUME_MOVEMENT_KEY="hinge_pause_resume_movement";
@@ -52,7 +58,7 @@ public final class HingePausePolicy {
    low=Math.min(low,angle);high=Math.max(high,angle);since=sample;
    decision="hinge progressing; stillness timer restarted";return;
   }
-  if(sample-since>=HOLD_MS){heldAt=now;anchor=angle;source=angle<90f?2:angle>90f?1:primary;decision="pause completed; screen selected from held angle";}
+  if(sample-since>=holdMs){heldAt=now;anchor=angle;source=angle<90f?2:angle>90f?1:primary;decision="pause completed; screen selected from held angle";}
  }
  private void suspend(){
   since=-1;lastSample=-1;
@@ -71,5 +77,5 @@ public final class HingePausePolicy {
  public static float pose(float visual,boolean inner,float open,float amount){
   return visual+((inner?open:0f)-visual)*Math.max(0f,Math.min(1f,amount));
  }
- public String report(){return "Hinge pause: "+(held()?"settled/returning; selected="+(source==1?"inner":"cover"):"waiting for 1.5 seconds still")+"; below 90° cover, above 90° inner, at 90° active panel; hinge progress restarts timer; 5° jitter tolerance; "+(resumeMovement?"resume after 5° movement":(route==2?"stay native through midpoint until endpoint/next leg":"stay native until endpoint/next leg or crossing 90° toward other panel"))+"; decision="+decision+"; 280 ms frame-paced unwind + 160 ms screenshot dissolve";}
+ public String report(){return "Hinge pause: "+(held()?"settled/returning; selected="+(source==1?"inner":"cover"):"waiting for "+holdMs+" ms still")+"; below 90° cover, above 90° inner, at 90° active panel; hinge progress restarts timer; 5° jitter tolerance; "+(resumeMovement?"resume after 5° movement":(route==2?"stay native through midpoint until endpoint/next leg":"stay native until endpoint/next leg or crossing 90° toward other panel"))+"; decision="+decision+"; 280 ms frame-paced unwind + 160 ms screenshot dissolve";}
 }

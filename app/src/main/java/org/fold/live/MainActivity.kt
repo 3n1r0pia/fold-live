@@ -79,6 +79,7 @@ class MainActivity:ComponentActivity(){
     var motionSmoothing by remember{mutableStateOf(prefs.getFloat("motion_glass_smoothing",90f))}
     val developerAnchor=remember{BringIntoViewRequester()}
     var resumePauseMovement by remember{mutableStateOf(prefs.getBoolean(HingePausePolicy.RESUME_MOVEMENT_KEY,false))}
+    var holdDelay by remember{mutableFloatStateOf(HingePausePolicy.holdDuration(prefs.getInt(HingePausePolicy.HOLD_KEY,HingePausePolicy.HOLD_MS.toInt()))/1000f)}
     var jitterDegrees by remember{mutableFloatStateOf(HingeJitterSettings.degrees(prefs))}
     var diagLogging by remember{mutableStateOf(DiagnosticLogging.saved(prefs))}
     LaunchedEffect(developerShortcut){
@@ -241,7 +242,9 @@ class MainActivity:ComponentActivity(){
         TextButton(onClick={motionInnerStrength=1f;motionCoverStrength=1f;motionSmoothing=90f;prefs.edit().putFloat("motion_glass_inner_strength",1f).putFloat("motion_glass_cover_strength",1f).putFloat("motion_glass_smoothing",90f).apply();MotionGlass.recenter()}){Text(stringResource(R.string.motion_glass_reset))}
        }
       }
-      SwitchRow("Resume paused animation after angle movement",resumePauseMovement,help="Off by default. Hold still for 1.5 seconds to finish on the native screen. Continue to either endpoint without restarting the animation; crossing 90° changes only the native screen. The next fold/unfold can animate. At exactly 90°, the active screen is kept. Turn on to resume after 5° of movement instead."){resumePauseMovement=it;booleanSetting(HingePausePolicy.RESUME_MOVEMENT_KEY,it)}
+      SwitchRow("Resume paused animation after angle movement",resumePauseMovement,help="Off by default. Hold still half-folded to finish on the native screen. Continue to either endpoint without restarting the animation; crossing 90° changes only the native screen. The next fold/unfold can animate. At exactly 90°, the active screen is kept. Turn on to resume after 5° of movement instead."){resumePauseMovement=it;booleanSetting(HingePausePolicy.RESUME_MOVEMENT_KEY,it)}
+      if(resumePauseMovement)SliderRow("Hold delay","%.1f s".format(holdDelay),holdDelay,.5f..5f,{holdDelay=it},{prefs.edit().putInt(HingePausePolicy.HOLD_KEY,(holdDelay*10).roundToInt()*100).apply()},
+       help="How long the phone must stay still half-folded before the animation finishes on the normal screen. Default: 1.5 s.",onReset={holdDelay=1.5f;prefs.edit().putInt(HingePausePolicy.HOLD_KEY,HingePausePolicy.HOLD_MS.toInt()).apply()})
      }
 
      // Shape, hinge and timing sliders stay hidden until the Advanced switch is on (their saved values still apply).

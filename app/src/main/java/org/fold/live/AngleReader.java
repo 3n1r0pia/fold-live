@@ -69,6 +69,7 @@ public class AngleReader extends Binder {
    int b8Thermal=data.dataAvail()>=4?data.readInt():0;
    Bundle b8Presentation=data.dataAvail()>0?data.readBundle(getClass().getClassLoader()):null;
    boolean pauseResumeMovement=data.dataAvail()>=4&&data.readInt()!=0;
+    hingePause.setHold(data.dataAvail()>=4?data.readInt():(int)HingePausePolicy.HOLD_MS);
    if(rotation==null)rotation=new FoldRotationHold(caller/100000,recoveryApk);
    if(b8Selected&&(b8==null||b8.finished()))b8=new org.fold.live.experimental.b8.LiveB8Controller(rotation::verifiedFor);
    if(b8!=null&&b8Presentation!=null&&b8Presentation.containsKey("heldUntil")){

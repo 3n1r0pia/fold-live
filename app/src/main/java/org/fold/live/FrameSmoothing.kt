@@ -6,6 +6,10 @@ internal object FrameSmoothing {
  const val SMOOTH_MS=120f
  const val FAST_MS=30f
  const val DEFAULT_MS=SMOOTH_MS
+ /** Time between two drawn frames from their vsync timestamps, shared by both panels even when one is dispatched late. */
+ fun frameIntervalMs(previousNanos:Long,currentNanos:Long,preferredRate:Float):Float =
+  if(previousNanos>0L&&currentNanos>previousNanos)(currentNanos-previousNanos)/1_000_000f
+  else if(preferredRate.isFinite()&&preferredRate>0f)1000f/preferredRate else 1000f/120f
  // Slim build: the Motion smoothness setting was removed; motion is always smoothed at 120 ms.
  fun sanitize(value:Float)=DEFAULT_MS
  fun start(current:Float,target:Float,inner:Boolean,windowReveal:Boolean,startupEasing:Boolean):Float =
