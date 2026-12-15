@@ -225,7 +225,7 @@ public final class LiveB8Controller {
   if((boolean)Class.forName("android.view.IWindowManager").getMethod("isKeyguardLocked").invoke(wm)||!(boolean)Class.forName("android.os.IPowerManager").getMethod("isInteractive").invoke(pm))throw new IllegalStateException("Locked or noninteractive");
  }
  private void createFolder()throws Exception{
-  File base=diagnosticRoot;String prefix="fold-live-b8-"+android.os.Process.myUid()+"-";
+  File base=diagnosticRoot;String prefix="fold-live-b8-"+android.os.Process.myUid()+"-";LiveB8BrightnessRefresh.pruneStale(base,System.currentTimeMillis());
   File[] old=base.listFiles(f->f.isDirectory()&&f.getName().startsWith(prefix));
   if(old!=null){Arrays.sort(old,Comparator.comparingLong(File::lastModified));for(int n=0;n<old.length-5;n++)delete(old[n]);}
   dir=new File(base,prefix+SystemClock.elapsedRealtime());if(!dir.mkdir())throw new IOException("B8 diagnostic folder unavailable");android.system.Os.chmod(dir.getPath(),0700);

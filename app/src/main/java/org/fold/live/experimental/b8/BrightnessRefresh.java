@@ -31,7 +31,7 @@ final class BrightnessRefresh {
   synchronized(this){if(!pending.isEmpty())throw new IOException("Temporary brightness cleanup pending");}
   Thread.sleep(250);
  }
- private synchronized void clear(int id){File marker=pending.get(id);if(marker==null)return;try{long before=SystemClock.uptimeMillis();setter.invoke(display,id,Float.NaN);clearedAt.put(identities.get(id),before);log("TEMPORARY_CLEARED D"+id+"; policy resumes, asynchronous hardware update");if(!marker.delete())log("MARKER_DELETE_FAILED D"+id);else pending.remove(id);}catch(Exception e){log("CLEAR_PENDING D"+id+" "+e+"; detached watchdog retained");}}
+ private synchronized void clear(int id){File marker=pending.get(id);if(marker==null)return;try{long before=SystemClock.uptimeMillis();setter.invoke(display,id,Float.NaN);clearedAt.put(identities.get(id),before);log("TEMPORARY_CLEARED D"+id+"; policy resumes, asynchronous hardware update");if(!marker.delete())log("MARKER_DELETE_FAILED D"+id);else{pending.remove(id);if(pending.isEmpty()&&journal!=null&&journal.delete())journal=null;}}catch(Exception e){log("CLEAR_PENDING D"+id+" "+e+"; detached watchdog retained");}}
  private synchronized void clearAll(){for(Integer id:new ArrayList<>(pending.keySet()))clear(id);}
  synchronized long clearedAt(long id){Long time=clearedAt.get(id);return time==null?Long.MAX_VALUE:time;}
  synchronized void close(){stopped=true;clearAll();}

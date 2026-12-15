@@ -13,6 +13,7 @@ public final class RotationRecoveryProcess implements AutoCloseable {
  static RotationRecoveryProcess start(String apk,int user)throws Exception {
   if(apk==null||!apk.startsWith("/data/app/")||!apk.endsWith("/base.apk"))
    throw new IOException("Recovery APK path unavailable; rotation hold not applied");
+  try{pruneStaleCopies(new File("/data/local/tmp"),System.currentTimeMillis());}catch(RuntimeException ignored){/* Cleanup is best effort. */}
   File copy=File.createTempFile("fold-rotation-recovery-",".apk",new File("/data/local/tmp"));
   Process child=null;
   ExecutorService reader=Executors.newSingleThreadExecutor(r->{Thread t=new Thread(r,"rotation-recovery-ready");t.setDaemon(true);return t;});
@@ -33,6 +34,27 @@ public final class RotationRecoveryProcess implements AutoCloseable {
    return new RotationRecoveryProcess(child);
   }catch(Exception error){if(child!=null)child.destroyForcibly();copy.delete();throw error;}
   finally{reader.shutdownNow();}
+ }
+ /** A helper that is killed never deletes its APK copy. Remove the copies no running helper uses.
+  * Copies from the last minute are kept (a helper may be starting). If a running helper cannot
+  * be inspected, nothing is removed. */
+ static void pruneStaleCopies(File dir,long now){
+  File[] copies=dir.listFiles(f->f.isFile()&&f.getName().startsWith("fold-rotation-recovery-")&&f.getName().endsWith(".apk")&&now-f.lastModified()>60_000L);
+  if(copies==null||copies.length==0)return;
+  File[] processes=new File("/proc").listFiles(f->f.getName().matches("[0-9]+"));
+  if(processes==null)return;
+  StringBuilder used=new StringBuilder();
+  for(File process:processes){
+   String command;
+   try{command=new String(Files.readAllBytes(new File(process,"cmdline").toPath()),java.nio.charset.StandardCharsets.UTF_8);}catch(IOException|RuntimeException gone){continue;}
+   if(!command.contains("fold_rotation_recovery")&&!command.contains("RotationRecoveryProcess"))continue;
+   try{
+    used.append(command.replace('\0',' ')).append('\n');
+    used.append(new String(Files.readAllBytes(new File(process,"environ").toPath()),java.nio.charset.StandardCharsets.UTF_8).replace('\0','\n')).append('\n');
+   }catch(IOException|RuntimeException cannotInspect){return;}
+  }
+  String inUse=used.toString();
+  for(File copy:copies)if(!inUse.contains(copy.getPath()))copy.delete();
  }
  boolean alive(){return process.isAlive();}
  public void close(){try{process.getOutputStream().close();}catch(IOException ignored){}}

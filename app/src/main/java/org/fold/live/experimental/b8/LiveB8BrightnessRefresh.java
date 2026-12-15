@@ -10,6 +10,12 @@ final class LiveB8BrightnessRefresh {
  private final File dir;private final Pause pause;private final Watchdog watchdog;private Object display;private Method setter;private final Map<Integer,File> pending=new HashMap<>();private volatile boolean stopped;private final Map<Integer,Long> identities=new HashMap<>();private final Map<Long,Long> clearedAt=new HashMap<>();private File journal;
  LiveB8BrightnessRefresh(File dir){this(dir,Thread::sleep,null);}
  LiveB8BrightnessRefresh(File dir,Pause pause,Watchdog watchdog){this.dir=dir;this.pause=pause;this.watchdog=watchdog;}
+ /** A lease lives a few seconds. Remove lease folders that earlier sessions left behind. */
+ static void pruneStale(File root,long now){
+  File[] old=root.listFiles(f->f.isDirectory()&&f.getName().startsWith("fold-power-lab-brightness-lease-")&&now-f.lastModified()>600_000L);
+  if(old==null)return;
+  for(File folder:old){File[] children=folder.listFiles();if(children!=null)for(File child:children)child.delete();folder.delete();}
+ }
  private void log(String s){try(FileWriter w=new FileWriter(new File(dir,"brightness-refresh.txt"),true)){w.write(SystemClock.elapsedRealtime()+" uptime="+SystemClock.uptimeMillis()+" "+s+"\n");}catch(IOException ignored){}}
  private long physical(int id)throws Exception{Object info=Class.forName("android.hardware.display.IDisplayManager").getMethod("getDisplayInfo",int.class).invoke(display,id);if(info==null)throw new IOException("Display missing");if(info.getClass().getField("state").getInt(info)!=2)throw new IOException("Panel is not ON during preparation");String uid=(String)info.getClass().getField("uniqueId").get(info);if(!uid.matches("local:[0-9]+"))throw new IOException("Unexpected physical identity");return Long.parseLong(uid.substring(6));}
  void refresh(Set<Long> missing)throws Exception{
@@ -43,7 +49,7 @@ final class LiveB8BrightnessRefresh {
   synchronized(this){if(stopped)throw new IOException("Stopped after refresh");verifyPair();}
  }
  private void verifyPair()throws Exception{for(int id=0;id<2;id++)if(physical(id)!=identities.get(id))throw new IOException("Mapping changed during primary brightness refresh");}
- private synchronized void clear(int id){File marker=pending.get(id);if(marker==null)return;try{long before=SystemClock.uptimeMillis();setter.invoke(display,id,Float.NaN);for(long physical:identities.values())clearedAt.put(physical,before);log("TEMPORARY_CLEARED D"+id+"; both physical panels require commands after uptime="+before+"; policy resumes, asynchronous hardware update");if(!marker.delete())log("MARKER_DELETE_FAILED D"+id);else pending.remove(id);}catch(Exception e){log("CLEAR_PENDING D"+id+" "+e+"; detached watchdog retained");}}
+ private synchronized void clear(int id){File marker=pending.get(id);if(marker==null)return;try{long before=SystemClock.uptimeMillis();setter.invoke(display,id,Float.NaN);for(long physical:identities.values())clearedAt.put(physical,before);log("TEMPORARY_CLEARED D"+id+"; both physical panels require commands after uptime="+before+"; policy resumes, asynchronous hardware update");if(!marker.delete())log("MARKER_DELETE_FAILED D"+id);else{pending.remove(id);/* Nothing pending: remove the now-empty lease folder. */if(pending.isEmpty()&&journal!=null&&journal.delete())journal=null;}}catch(Exception e){log("CLEAR_PENDING D"+id+" "+e+"; detached watchdog retained");}}
  private synchronized void clearAll(){for(Integer id:new ArrayList<>(pending.keySet()))clear(id);}
  synchronized long clearedAt(long id){Long time=clearedAt.get(id);return time==null?Long.MAX_VALUE:time;}
  synchronized Set<Long> refreshedPhysical(){return new HashSet<>(clearedAt.keySet());}

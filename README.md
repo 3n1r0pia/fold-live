@@ -1,6 +1,6 @@
 ![Fold Live](docs/banner.png)
 
-# Fold Live 1.1 · Folio edition
+# Fold Live 1.1.1 · Folio edition
 
 > **Fold Live is designed to work only with [Folio](https://github.com/3n1r0pia/folio/releases/latest).**
 > Folio must be installed and set as your default Home app. Download it from the [Folio releases page](https://github.com/3n1r0pia/folio/releases/latest).
