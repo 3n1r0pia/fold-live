@@ -2,6 +2,8 @@
 <!-- Only the GitHub build checks for and installs its own updates. The Play build has none of this. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
  <uses-permission android:name="android.permission.INTERNET"/>
+ <!-- Android requires this to schedule a job that waits for a network connection. -->
+ <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
  <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
  <application>
   <service android:name="org.fold.live.UpdateJob" android:permission="android.permission.BIND_JOB_SERVICE" android:exported="false"/>

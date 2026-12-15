@@ -31,17 +31,22 @@ class UpdateJob:JobService() {
   private const val ID=7101
 
   /** Schedules or cancels the daily check to match the saved switch. Safe to call often. */
+  /* The update check is a convenience: if Android refuses the job it must never stop the app from starting. */
   @JvmStatic fun apply(context:Context){
-   val scheduler=context.getSystemService(JobScheduler::class.java)?:return
-   if(!UpdateChecker.enabled(context)){scheduler.cancel(ID);return}
-   if(scheduler.getPendingJob(ID)!=null)return
-   scheduler.schedule(
-    JobInfo.Builder(ID,ComponentName(context,UpdateJob::class.java))
-     .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
-     .setPeriodic(UpdateChecker.DAY_MS)
-     .setPersisted(true)
-     .build(),
-   )
+   try{
+    val scheduler=context.getSystemService(JobScheduler::class.java)?:return
+    if(!UpdateChecker.enabled(context)){scheduler.cancel(ID);return}
+    if(scheduler.getPendingJob(ID)!=null)return
+    scheduler.schedule(
+     JobInfo.Builder(ID,ComponentName(context,UpdateJob::class.java))
+      .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
+      .setPeriodic(UpdateChecker.DAY_MS)
+      .setPersisted(true)
+      .build(),
+    )
+   }catch(e:RuntimeException){
+    android.util.Log.w("FoldLive","Daily update check not scheduled: "+e.message)
+   }
   }
  }
 }

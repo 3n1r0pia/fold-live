@@ -1,6 +1,6 @@
 ![Fold Live](docs/banner.png)
 
-# Fold Live 1.2 · Folio edition
+# Fold Live 1.2.1 · Folio edition
 
 > **Fold Live is designed to work only with [Folio](https://github.com/3n1r0pia/folio/releases/latest).**
 > Folio must be installed and set as your default Home app. Download it from the [Folio releases page](https://github.com/3n1r0pia/folio/releases/latest).
@@ -54,6 +54,7 @@ A glass folding animation that plays on both screens while you open and close yo
 | **Start after boot** (`RECEIVE_BOOT_COMPLETED`) | Restarts the service after a reboot or an update. |
 | **Keep awake** (`WAKE_LOCK`) | Keeps the cover screen on briefly while closing (optional feature). |
 | **Internet** (`INTERNET`) | GitHub version only. Used once a day to ask GitHub for the newest release, and to download it when you tap Update. |
+| **Network state** (`ACCESS_NETWORK_STATE`) | GitHub version only. Lets Android wait for a connection before the daily update check runs. |
 | **Install unknown apps** (`REQUEST_INSTALL_PACKAGES`) | GitHub version only. Lets Fold Live hand the downloaded update to Android's installer after you approve it. Android asks you to allow it the first time. |
 | **Privacy consent** | Asked once inside the app before the animation can start. |
 
