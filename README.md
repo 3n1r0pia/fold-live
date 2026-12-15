@@ -1,6 +1,6 @@
 ![Fold Live](docs/banner.png)
 
-# Fold Live 1.1.1 · Folio edition
+# Fold Live 1.2 · Folio edition
 
 > **Fold Live is designed to work only with [Folio](https://github.com/3n1r0pia/folio/releases/latest).**
 > Folio must be installed and set as your default Home app. Download it from the [Folio releases page](https://github.com/3n1r0pia/folio/releases/latest).
@@ -36,6 +36,7 @@ A glass folding animation that plays on both screens while you open and close yo
 - Auto-rotate recovery, in case the screen gets stuck in portrait or landscape.
 - Quick Settings tile to turn the animation on and off.
 - Starts again by itself after a reboot or an update.
+- **Update check** (GitHub version): once a day the app asks GitHub whether a newer release exists and tells you with a notification and a card on the Home tab. One tap on **Update now** downloads the file, checks it and hands it to Android's installer. You can turn the daily check off under **More → App updates**.
 - Diagnostics: status and connection reports, fold image recording and a drawing test (diagnostic logging is off by default).
 - Open-source licenses and privacy notice inside the app.
 
@@ -52,6 +53,8 @@ A glass folding animation that plays on both screens while you open and close yo
 | **Notifications** (`POST_NOTIFICATIONS`) | Needed by Android to show the service notification. Optional: it runs without. |
 | **Start after boot** (`RECEIVE_BOOT_COMPLETED`) | Restarts the service after a reboot or an update. |
 | **Keep awake** (`WAKE_LOCK`) | Keeps the cover screen on briefly while closing (optional feature). |
+| **Internet** (`INTERNET`) | GitHub version only. Used once a day to ask GitHub for the newest release, and to download it when you tap Update. |
+| **Install unknown apps** (`REQUEST_INSTALL_PACKAGES`) | GitHub version only. Lets Fold Live hand the downloaded update to Android's installer after you approve it. Android asks you to allow it the first time. |
 | **Privacy consent** | Asked once inside the app before the animation can start. |
 
 ## Setup

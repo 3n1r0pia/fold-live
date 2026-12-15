@@ -30,6 +30,14 @@ import kotlin.math.roundToInt
 class MainActivity:ComponentActivity(){
  private var developerShortcut by mutableIntStateOf(0)
  fun openDeveloperSettings(){developerShortcut++}
+ /* The update notice needs notification permission: ask once, never again. */
+ private fun askNotificationOnce(){
+  val saved=getSharedPreferences("updates",MODE_PRIVATE)
+  if(saved.getBoolean("askedNotifications",false)||checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)==android.content.pm.PackageManager.PERMISSION_GRANTED)return
+  saved.edit().putBoolean("askedNotifications",true).apply()
+  requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS),4401)
+ }
+
  override fun onNewIntent(intent:Intent){super.onNewIntent(intent);setIntent(intent);if(intent.getBooleanExtra(DeveloperShortcut.EXTRA,false))openDeveloperSettings()}
 
  private val shizukuPermission=rikka.shizuku.Shizuku.OnRequestPermissionResultListener { code,result ->
@@ -64,6 +72,7 @@ class MainActivity:ComponentActivity(){
   if(intent.getBooleanExtra(DeveloperShortcut.EXTRA,false))openDeveloperSettings()
   rikka.shizuku.Shizuku.addRequestPermissionResultListener(shizukuPermission)
   if(FirstRun.required(this)){startActivity(Intent(this,SetupActivity::class.java));finish();return}
+  if(UpdateChecker.enabled(this)){Thread{UpdateChecker.checkIfStale(applicationContext)}.start();askNotificationOnce()}
   setContent{
    FoldTheme{
     val prefs=remember{getSharedPreferences("standalone",0)}
@@ -78,6 +87,9 @@ class MainActivity:ComponentActivity(){
     var motionInnerStrength by remember{mutableStateOf(MotionGlassMath.safe(prefs.getFloat("motion_glass_inner_strength",legacyMotionStrength),legacyMotionStrength,0f,2f))}
     var motionSmoothing by remember{mutableStateOf(prefs.getFloat("motion_glass_smoothing",90f))}
     val developerAnchor=remember{BringIntoViewRequester()}
+    var updatesOn by remember{mutableStateOf(UpdateChecker.enabled(this@MainActivity))}
+    var checkingUpdates by remember{mutableStateOf(false)}
+    var updateResult by remember{mutableStateOf("")}
     var resumePauseMovement by remember{mutableStateOf(prefs.getBoolean(HingePausePolicy.RESUME_MOVEMENT_KEY,false))}
     var holdDelay by remember{mutableFloatStateOf(HingePausePolicy.holdDuration(prefs.getInt(HingePausePolicy.HOLD_KEY,HingePausePolicy.HOLD_MS.toInt()))/1000f)}
     var jitterDegrees by remember{mutableFloatStateOf(HingeJitterSettings.degrees(prefs))}
@@ -168,6 +180,13 @@ class MainActivity:ComponentActivity(){
     }
 
     val homeTab:@Composable ()->Unit={
+     /* A newer release exists on GitHub (GitHub build only): one tap downloads, checks and installs it. */
+     UpdateChecker.pendingState.value?.let{update->
+      SettingsCard("Update available","Fold Live ${update.version} is ready to install."){
+       if(UpdateInstaller.status.isNotEmpty())Text(UpdateInstaller.status,style=MaterialTheme.typography.bodySmall)
+       Button(enabled=!UpdateInstaller.busy,onClick={UpdateInstaller.start(this@MainActivity,update)}){Text("Update now")}
+      }
+     }
      SettingsCard("",""){
       SwitchRow(stringResource(R.string.ui_animation),enabled){setEnabled(it)}
       if(enabled){
@@ -307,6 +326,22 @@ class MainActivity:ComponentActivity(){
     }
 
     val moreTab:@Composable ()->Unit={
+     if(UpdateChecker.available)SettingsCard("App updates","Fold Live can look for a newer version on GitHub."){
+      SwitchRow("Check for updates daily",updatesOn,help="Once a day Fold Live asks github.com/3n1r0pia/fold-live whether a newer version exists and shows a notification. Nothing about you or your phone is sent. Installing always needs your tap."){
+       updatesOn=it;UpdateChecker.setEnabled(this@MainActivity,it);UpdateJob.apply(this@MainActivity);if(it)askNotificationOnce()
+      }
+      OutlinedButton(enabled=!checkingUpdates,onClick={
+       checkingUpdates=true;updateResult="Checking…"
+       Thread{
+        val result=UpdateChecker.check(applicationContext)
+        runOnUiThread{
+         checkingUpdates=false
+         updateResult=if(result.error!=null)"Could not check: "+result.error else if(result.info!=null)"Version "+result.info.version+" is available; see the Home tab." else "You have the latest version."
+        }
+       }.start()
+      }){Text("Check now")}
+      if(updateResult.isNotEmpty())Text(updateResult,style=MaterialTheme.typography.bodySmall)
+     }
      SettingsCard(stringResource(R.string.ui_connection),"Shizuku and accessibility keep the effect running."){
       Button(onClick={val result=ShizukuAccess.request(this@MainActivity,42); if(result.startsWith("Permission requested"))toast(result) else ShizukuAccess.show(this@MainActivity,result)}){Text("Authorize Shizuku")}
       OutlinedButton(onClick={startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,Uri.parse("package:$packageName")))}){Text("Allow overlays")}

@@ -24,6 +24,10 @@ Diagnostics can contain device/build information, hinge angles, display state, h
 
 Fold Live has no account system, advertising SDK, analytics service, donation prompts or automatic server-upload feature. It does not sell personal data. Links may open external services such as GitHub or Shizuku documentation, which have their own privacy practices.
 
+## Update check (GitHub version only)
+
+The version downloaded from GitHub can look for its own updates. Once a day, while the phone is online, it asks GitHub's public release list for the Fold Live project (api.github.com/repos/3n1r0pia/fold-live) whether a newer version exists. The request contains no account, device identifier or usage data; like any web request, GitHub can see your network address. If a newer version exists the app shows a notification and a card on the Home tab. Nothing is downloaded or installed until you tap Update. The downloaded file is checked against GitHub's checksum and must be Fold Live signed with the same key as the installed app; Android may still ask you to confirm. You can turn the daily check off under More, App updates. The Google Play version has no update check and no internet access.
+
 ## Your choices and deletion
 
 Open Privacy & consent (in Advanced) to decline or withdraw either consent or stop all Fold Live background work; keep-awake is switched in Advanced. Stop all disables animation and keep-awake supervision and keeps your settings. If authorized access is available, Fold Live attempts to restore the fold-lock setting saved before its first opted-in change, provided another app or user has not changed it meanwhile; otherwise check Samsung's Lock when folded setting yourself.

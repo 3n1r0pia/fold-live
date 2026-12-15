@@ -8,6 +8,7 @@ public final class FoldApplication extends Application {
   FoldDiagnostics.init(this);
   registerActivityLifecycleCallbacks(new DeveloperShortcut());
   FoldAwakeDefault.persist(this);
+  UpdateChecker.INSTANCE.load(this);UpdateJob.apply(this);UpdateInstaller.INSTANCE.cleanup(this);
   if(BuildConfig.IS_PLAY)getSystemService(android.app.NotificationManager.class).cancel(220);
   SharedPreferences prefs=getSharedPreferences("standalone",MODE_PRIVATE);
   // Resolve the one-time Fold default before historical migrations reset route flags.
