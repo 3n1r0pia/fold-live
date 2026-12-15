@@ -13,7 +13,6 @@ public final class RotationRecoveryProcess implements AutoCloseable {
  static RotationRecoveryProcess start(String apk,int user)throws Exception {
   if(apk==null||!apk.startsWith("/data/app/")||!apk.endsWith("/base.apk"))
    throw new IOException("Recovery APK path unavailable; rotation hold not applied");
-  try{pruneStaleCopies(new File("/data/local/tmp"),System.currentTimeMillis());}catch(RuntimeException ignored){/* Cleanup is best effort. */}
   File copy=File.createTempFile("fold-rotation-recovery-",".apk",new File("/data/local/tmp"));
   Process child=null;
   ExecutorService reader=Executors.newSingleThreadExecutor(r->{Thread t=new Thread(r,"rotation-recovery-ready");t.setDaemon(true);return t;});

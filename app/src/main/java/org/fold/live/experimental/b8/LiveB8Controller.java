@@ -216,6 +216,8 @@ public final class LiveB8Controller {
  public void update(boolean enabled,float angle,long sample,float open,float handoff){input=new Input(enabled,angle,sample,open,handoff);}
  public void thermal(int value){thermal=value;}
  public boolean ownsRoute(){return active||cleaning;}
+ /** Removes brightness-lease folders left by earlier sessions. Run it only at a calm moment, never at the start of a fold. */
+ public static void pruneLeftovers(File root,long now){LiveB8BrightnessRefresh.pruneStale(root,now);}
  public boolean finished(){return worker.isShutdown();}
  public String status(){return status;}
  public synchronized String report(){return status+"\nHinge-driven; commits and mapping checks are not visible-pixel proof. "+(direct?"The primary switches after the outgoing snapshot commits and both rotation and brightness pass.":"The legacy route uses the saved handoff band.")+"\n"+String.join("\n",history)+"\nResources: "+lastResources+"\n"+evidence.report();}
@@ -225,7 +227,7 @@ public final class LiveB8Controller {
   if((boolean)Class.forName("android.view.IWindowManager").getMethod("isKeyguardLocked").invoke(wm)||!(boolean)Class.forName("android.os.IPowerManager").getMethod("isInteractive").invoke(pm))throw new IllegalStateException("Locked or noninteractive");
  }
  private void createFolder()throws Exception{
-  File base=diagnosticRoot;String prefix="fold-live-b8-"+android.os.Process.myUid()+"-";LiveB8BrightnessRefresh.pruneStale(base,System.currentTimeMillis());
+  File base=diagnosticRoot;String prefix="fold-live-b8-"+android.os.Process.myUid()+"-";
   File[] old=base.listFiles(f->f.isDirectory()&&f.getName().startsWith(prefix));
   if(old!=null){Arrays.sort(old,Comparator.comparingLong(File::lastModified));for(int n=0;n<old.length-5;n++)delete(old[n]);}
   dir=new File(base,prefix+SystemClock.elapsedRealtime());if(!dir.mkdir())throw new IOException("B8 diagnostic folder unavailable");android.system.Os.chmod(dir.getPath(),0700);

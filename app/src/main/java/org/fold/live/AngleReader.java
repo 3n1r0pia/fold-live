@@ -9,6 +9,7 @@ public class AngleReader extends Binder {
  private org.fold.live.experimental.b8.LiveB8Controller b8;
  private FoldRotationHold rotation;
  private String recoveryApk;
+ private final TechnicalCleanup cleanup=new TechnicalCleanup();
  private final ClosedHingeGate closedHingeGate=new ClosedHingeGate();
  private final OpenHingeGate openHingeGate=new OpenHingeGate();
  private final PhysicalHingeGate physicalHingeGate=new PhysicalHingeGate();
@@ -87,6 +88,8 @@ public class AngleReader extends Binder {
    /* The animation stops on a still hinge only when the user turned that on; otherwise it just stays frozen. */
     hingePause.update(appEnabled&&probeRequest==0&&pauseResumeMovement,heartbeat,last,effectiveAngle,openThreshold,primaryInner?1:2,b8Selected?2:dual?1:0,pauseResumeMovement,unlocked&&effectAllowed);
    boolean stationary=hingePause.held();
+  /* Housekeeping only when nothing is happening: at an endpoint, no animation, for a full minute. */
+  cleanup.tick(heartbeat,(b8==null||(!b8.ownsRoute()&&b8.sceneSession()==0))&&Float.isFinite(effectiveAngle)&&(effectiveAngle<=closedThreshold||effectiveAngle>=openThreshold));
    appEnabled=appEnabled&&effectAllowed;
    rotation.diagnostics(b8Presentation!=null&&b8Presentation.getBoolean("rotationDiagnostic"));
    rotation.screenshotRelease(b8Route);
