@@ -71,7 +71,7 @@ class MainActivity:ComponentActivity(){
   enableEdgeToEdge()
   if(intent.getBooleanExtra(DeveloperShortcut.EXTRA,false))openDeveloperSettings()
   rikka.shizuku.Shizuku.addRequestPermissionResultListener(shizukuPermission)
-  if(FirstRun.required(this)){startActivity(Intent(this,SetupActivity::class.java));finish();return}
+  if(FirstRun.required(this)){WhatsNew.markSeen(this);startActivity(Intent(this,SetupActivity::class.java));finish();return}
   if(UpdateChecker.enabled(this)){Thread{UpdateChecker.checkIfStale(applicationContext)}.start();askNotificationOnce()}
   setContent{
    FoldTheme{
@@ -87,6 +87,8 @@ class MainActivity:ComponentActivity(){
     var motionInnerStrength by remember{mutableStateOf(MotionGlassMath.safe(prefs.getFloat("motion_glass_inner_strength",legacyMotionStrength),legacyMotionStrength,0f,2f))}
     var motionSmoothing by remember{mutableStateOf(prefs.getFloat("motion_glass_smoothing",90f))}
     val developerAnchor=remember{BringIntoViewRequester()}
+    var whatsNew by remember{mutableStateOf(WhatsNew.pending(this@MainActivity))}
+    if(whatsNew)WhatsNewDialog(this@MainActivity){WhatsNew.markSeen(this@MainActivity);whatsNew=false}
     var updatesOn by remember{mutableStateOf(UpdateChecker.enabled(this@MainActivity))}
     var checkingUpdates by remember{mutableStateOf(false)}
     var updateResult by remember{mutableStateOf("")}
@@ -326,6 +328,10 @@ class MainActivity:ComponentActivity(){
     }
 
     val moreTab:@Composable ()->Unit={
+     SettingsCard("Support Fold Live",""){
+      Text(WhatsNew.DONATE_NOTE+" Fold Live is free and made by one person.",style=MaterialTheme.typography.bodyMedium)
+      Button(onClick={WhatsNew.openDonation(this@MainActivity)}){Text("Donate on Ko-fi")}
+     }
      if(UpdateChecker.available)SettingsCard("App updates","Fold Live can look for a newer version on GitHub."){
       SwitchRow("Check for updates daily",updatesOn,help="Once a day Fold Live asks github.com/3n1r0pia/fold-live whether a newer version exists and shows a notification. Nothing about you or your phone is sent. Installing always needs your tap."){
        updatesOn=it;UpdateChecker.setEnabled(this@MainActivity,it);UpdateJob.apply(this@MainActivity);if(it)askNotificationOnce()
