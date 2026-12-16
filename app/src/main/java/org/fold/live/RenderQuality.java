@@ -1,7 +1,7 @@
 package org.fold.live;
 /** Bounded, device-independent rendering settings. */
 final class RenderQuality {
- static final float DEFAULT_BLUR=.75f;
+ static final float DEFAULT_BLUR=3f;
  static final float DEFAULT_GLASS=.5f;
  static final float DEFAULT_LIQUID=1f;
  static float liquid(float value){return Float.isFinite(value)?Math.max(0,Math.min(1.5f,value)):DEFAULT_LIQUID;}

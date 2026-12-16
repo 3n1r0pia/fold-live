@@ -26,7 +26,12 @@ public final class FoldApplication extends Application {
    .putBoolean("neutral_blur_358_alpha15",true).commit();
   // Owner-approved stable default: enable inner motion once, then preserve user choice.
   if(!prefs.getBoolean("inner_motion_default_358",false))prefs.edit()
-   .putBoolean("motion_glass",true).putBoolean("inner_motion_default_358",true).commit();
+   .putBoolean("motion_glass",false).putBoolean("inner_motion_default_358",true).commit();
+  // Once on upgrade: Motion glass off, glass sliders at maximum (later choices persist).
+  if(!prefs.getBoolean("defaults_1_2_3_applied",false))prefs.edit()
+   .putBoolean("motion_glass",false).putBoolean("motion_glass_cover_enabled",false)
+   .putFloat("blur_strength",RenderQuality.DEFAULT_BLUR).putFloat("lg_strength",2f)
+   .putBoolean("defaults_1_2_3_applied",true).commit();
   // Retune motion once on upgrade; preserve later user adjustments.
   if(!prefs.getBoolean("motion_defaults_357_alpha4",false))prefs.edit()
    .putBoolean("motion_glass_invert",true).putFloat("motion_glass_projection_strength",1f)

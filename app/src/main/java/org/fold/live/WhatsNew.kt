@@ -18,10 +18,10 @@ object WhatsNew{
  private const val KEY="whats_new_seen"
  /** Short summary of the current version. Edit this list for every release. */
  val changes=listOf(
-  "Daily update check with a notification and one-tap update (GitHub version).",
-  "New option to stop the animation when the hinge is held still, with an adjustable delay.",
-  "Smoother frame timing and faster hinge reading while moving.",
-  "Leftover technical files are now cleaned up when the phone is at rest, never during a fold."
+  "Much smoother blur: the blocky squares in the blurred area are gone.",
+  "Motion prediction (on by default) makes the animation feel smoother and more responsive.",
+  "Blur and Liquid Glass intensity now start at maximum; Motion glass starts off.",
+  "Fewer hinge readings while moving, and a warning if two Fold Live copies are enabled."
  )
  const val DONATE_NOTE="If you enjoy Fold Live, please consider making a small donation."
 

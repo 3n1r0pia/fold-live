@@ -21,6 +21,18 @@ public class PollCadenceTest {
   assertEquals(32,e.period(3850,1,172,true,false));
   assertEquals(4,e.period(3900,4,172,true,false));
  }
+ @Test public void steadyFortyMsRhythmSleepsUntilJustBeforeTheNextValue(){
+  PollCadence.Endpoint e=new PollCadence.Endpoint();
+  assertEquals(4,e.period(1000,50,172,true,true));
+  assertEquals(4,e.period(1004,50,172,true,true));
+  assertEquals(32,e.period(1040,53,172,true,true));
+  assertEquals(31,e.period(1041,53,172,true,true));
+  assertEquals(4,e.period(1076,53,172,true,true));
+  assertEquals(32,e.period(1080,56,172,true,true));
+  assertEquals(30,e.period(1082,56,172,true,true));
+  assertEquals(4,e.period(1125,56,172,true,true));
+  assertEquals(4,e.period(1200,59,172,true,true));
+ }
  @Test public void heldStillSessionReadsSlowlyAndAnyMovementExits(){
   PollCadence.Endpoint e=new PollCadence.Endpoint();
   assertEquals(4,e.period(0,90,172,true,true));

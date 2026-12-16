@@ -586,7 +586,7 @@ internal object B8Presentation {
       val movingGap=B8RenderPolicy.movingGap(now,drawnAt,wasMoving)
       if(movingGap>maxMovingGapMs&&movingGap>=100)RecoveryLog.add("B8 MOVING_GAP session=$token D$panelId from=$lastDrawPhysical to=$identity gapMs=$movingGap priorReason=$rejection; software draw gap")
       maxMovingGapMs=maxOf(maxMovingGapMs,movingGap);lastDrawPhysical=identity
-      val predictMode=prefs.getInt("motion_predict_mode",0)
+      val predictMode=prefs.getInt("motion_predict_mode",1)
       visual=FrameSmoothing.step(visual,predictor.target(raw,now,predictMode),if(drawnAt==0L)8.33f else (now-drawnAt).toFloat().coerceIn(1f,50f),AnglePredictor.smoothingMs(predictMode));drawnAt=now
       wasMoving=animate&&B8RenderPolicy.needsAnimation(visual,raw)
       canvas.scale(canvas.width.toFloat()/w,canvas.height.toFloat()/h)
@@ -760,7 +760,7 @@ internal object B8Presentation {
    val inner=minOf(width,height).toFloat()/maxOf(width,height)>.7f
    visual=FrameSmoothing.start(visual,raw,inner,true,prefs.getBoolean("startup_easing",true))
    val stepMs=if(drawnAt==0L)8.33f else FrameSmoothing.frameIntervalMs(drawnVsyncNanos,vsyncNanos,producer.preferredFrameRate)
-     val predictMode=prefs.getInt("motion_predict_mode",0)
+     val predictMode=prefs.getInt("motion_predict_mode",1)
      visual=FrameSmoothing.handoffStep(visual,predictor.target(raw,now,predictMode),stepMs,AnglePredictor.smoothingMs(predictMode),sessionOpenAngle)
    gap=maxOf(gap,B8RenderPolicy.movingGap(now,drawnAt,animated&&B8RenderPolicy.needsAnimation(visual,raw)))
    val renderedAngle=visual;val pauseToken=pauseReturnAt

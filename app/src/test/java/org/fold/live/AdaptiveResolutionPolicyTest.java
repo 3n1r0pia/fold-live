@@ -63,5 +63,5 @@ public class AdaptiveResolutionPolicyTest {
   p.observe(0,1);assertEquals(1224,RenderQuality.bufferDimension(2448,p.effective(100,true),true,0));
   p.observe(0,600001);assertEquals(2448,RenderQuality.bufferDimension(2448,p.effective(100,true),true,0));
  }
- @Test public void requestedAppearanceDefaults(){assertEquals(100,RenderQuality.DEFAULT_RESOLUTION);assertEquals(.5f,RenderQuality.DEFAULT_GLASS,0);assertEquals(.75f,RenderQuality.DEFAULT_BLUR,0);}
+ @Test public void requestedAppearanceDefaults(){assertEquals(100,RenderQuality.DEFAULT_RESOLUTION);assertEquals(.5f,RenderQuality.DEFAULT_GLASS,0);assertEquals(3f,RenderQuality.DEFAULT_BLUR,0);}
 }

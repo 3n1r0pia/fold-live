@@ -87,7 +87,7 @@
     <string name="hinge_jitter_reset">Reset tolerance</string>
 
     <string name="blur_glass_toggle">Blur Glass</string>
-    <string name="blur_glass_toggle_help">Frosted blur on the fold animation. It cannot be used together with Liquid Glass: turning one on turns the other off. When on, a slider sets the amount (default 75%).</string>
+    <string name="blur_glass_toggle_help">Frosted blur on the fold animation. It cannot be used together with Liquid Glass: turning one on turns the other off. When on, a slider sets the amount (default: maximum).</string>
     <string name="diag_logging_title">Record diagnostic logs</string>
     <string name="diag_logging_help">Writes lifecycle events and the fold journal to storage so a problem can be investigated. Turn it on only while testing: it adds disk work on every fold. Off by default.</string>
 

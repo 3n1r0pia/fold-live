@@ -299,7 +299,22 @@ uniform float winRadius;  // corner radius of the moving window in pixels (from 
   }else if(lightBlur>0.5){
    float2 coverage=smoothstep(-footprint,footprint,sourceUV)*(1.0-smoothstep(1.0-footprint,1.0+footprint,sourceUV));
    support=coverage.x*coverage.y;
-   color=sampleLevel(lgMir(clamp(sourceUV,float2(0),float2(1))+lgOff)*texSize,log2(max(1.0,radius)))*half(support);
+   /* Smoother light blur: one read of a coarse mip shows its low-resolution squares (a mosaic). Four reads a fraction of a texel apart, averaged, hide the grid for a small extra cost; below radius 1.5 the offset is zero. */
+   /* Second pass against the leftover cubes: eight reads (a square plus a wider diamond between them) and a slightly coarser mip for large radii. */
+   float lightLod=log2(max(1.0,radius))+0.3*smoothstep(3.0,12.0,radius);
+   float lightFade=smoothstep(1.5,4.0,radius);
+   float2 lightStep=float2(0.35*radius)/texSize*lightFade;
+   float2 lightWide=float2(0.75*radius)/texSize*lightFade;
+   float2 lightBase=clamp(sourceUV,float2(0),float2(1))+lgOff;
+   half3 lightSum=sampleLevel(lgMir(lightBase+float2(-lightStep.x,-lightStep.y))*texSize,lightLod)
+    +sampleLevel(lgMir(lightBase+float2(lightStep.x,-lightStep.y))*texSize,lightLod)
+    +sampleLevel(lgMir(lightBase+float2(-lightStep.x,lightStep.y))*texSize,lightLod)
+    +sampleLevel(lgMir(lightBase+float2(lightStep.x,lightStep.y))*texSize,lightLod)
+    +sampleLevel(lgMir(lightBase+float2(lightWide.x,0.0))*texSize,lightLod)
+    +sampleLevel(lgMir(lightBase+float2(-lightWide.x,0.0))*texSize,lightLod)
+    +sampleLevel(lgMir(lightBase+float2(0.0,lightWide.y))*texSize,lightLod)
+    +sampleLevel(lgMir(lightBase+float2(0.0,-lightWide.y))*texSize,lightLod);
+   color=lightSum*half(0.125*support);
   }else{
   // The 25 taps sit one radius apart and each reads a mip whose texels are one radius wide, so the blocks did not
   // overlap and the picture showed a grid of squares. Reading a slightly coarser mip (+0.6 level, faded in for
@@ -814,7 +829,7 @@ internal class FrostSurface(context:Context,private val preview:Boolean=false,pr
      // Liquid Glass is an on/off switch now: any saved value above 0 means on (full effect).
      shader.setFloatUniform("liquid",if(RenderQuality.liquid(quality.getFloat("liquid_glass",RenderQuality.DEFAULT_LIQUID))>0f)1f else 0f)
      shader.setFloatUniform("lgBevel",quality.getFloat("lg_bevel",1f).let{if(it.isFinite())it.coerceIn(.5f,2f) else 1f})
-     shader.setFloatUniform("lgStrength",quality.getFloat("lg_strength",1f).let{if(it.isFinite())it.coerceIn(0f,2f) else 1f})
+     shader.setFloatUniform("lgStrength",quality.getFloat("lg_strength",2f).let{if(it.isFinite())it.coerceIn(0f,2f) else 2f})
      /* Corner roundness of the glass edge only (the window is never rounded): 40% at width 100%, growing with the width. */
      shader.setFloatUniform("lgCorner",(quality.getFloat("lg_bevel",1f).let{if(it.isFinite())it.coerceIn(.5f,2f) else 1f}*.4f).coerceIn(0f,1f))
      /* The picture can be smaller than the screen: express the screen-pixel radius in picture pixels so it looks the same size as Folio's */

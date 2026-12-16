@@ -80,7 +80,7 @@ class MainActivity:ComponentActivity(){
     var tab by rememberSaveable{mutableIntStateOf(0)}
     var shapeScreen by rememberSaveable{mutableIntStateOf(0)}
     var enabled by remember{mutableStateOf(prefs.getBoolean("enabled",false))}
-    var motionGlass by remember{mutableStateOf(prefs.getBoolean("motion_glass",true))}
+    var motionGlass by remember{mutableStateOf(prefs.getBoolean("motion_glass",false))}
     var motionCoverGlass by remember{mutableStateOf(prefs.getBoolean("motion_glass_cover_enabled",false))}
     val legacyMotionStrength=remember{MotionGlassMath.safe(prefs.getFloat("motion_glass_projection_strength",1f),1f,0f,2f)}
     var motionCoverStrength by remember{mutableStateOf(MotionGlassMath.safe(prefs.getFloat("motion_glass_cover_strength",legacyMotionStrength),legacyMotionStrength,0f,2f))}
@@ -92,7 +92,7 @@ class MainActivity:ComponentActivity(){
     var updatesOn by remember{mutableStateOf(UpdateChecker.enabled(this@MainActivity))}
     var checkingUpdates by remember{mutableStateOf(false)}
     var updateResult by remember{mutableStateOf("")}
-    var motionPredict by remember{mutableIntStateOf(prefs.getInt("motion_predict_mode",0).coerceIn(0,2))}
+    var motionPredict by remember{mutableIntStateOf(prefs.getInt("motion_predict_mode",1).coerceIn(0,2))}
     var resumePauseMovement by remember{mutableStateOf(prefs.getBoolean(HingePausePolicy.RESUME_MOVEMENT_KEY,false))}
     var holdDelay by remember{mutableFloatStateOf(HingePausePolicy.holdDuration(prefs.getInt(HingePausePolicy.HOLD_KEY,HingePausePolicy.HOLD_MS.toInt()))/1000f)}
     var jitterDegrees by remember{mutableFloatStateOf(HingeJitterSettings.degrees(prefs))}
@@ -131,7 +131,7 @@ class MainActivity:ComponentActivity(){
     // Width % (50-200, default 100) -> lg_bevel = pct/100; Intensity % (0-100, default 50) -> lg_strength = pct/50.
     // The corner roundness follows the width (FoldGlass.kt). Same limits as FoldGlass.kt.
     var lgWidth by remember{mutableFloatStateOf((prefs.getFloat("lg_bevel",1f).let{if(it.isFinite())it.coerceIn(.5f,2f) else 1f}*100f).roundToInt().toFloat())}
-    var lgIntensity by remember{mutableFloatStateOf((prefs.getFloat("lg_strength",1f).let{if(it.isFinite())it.coerceIn(0f,2f) else 1f}*50f).roundToInt().toFloat())}
+    var lgIntensity by remember{mutableFloatStateOf((prefs.getFloat("lg_strength",2f).let{if(it.isFinite())it.coerceIn(0f,2f) else 2f}*50f).roundToInt().toFloat())}
     var shizukuOk by remember{mutableStateOf(false)}
     var folioOk by remember{mutableStateOf(false)}
     var folioState by remember{mutableIntStateOf(0)}
@@ -175,11 +175,11 @@ class MainActivity:ComponentActivity(){
     }
     val blurSlider:@Composable ()->Unit={
      SliderRow("Blur amount","${(blurStrength*100).roundToInt()}%",blurStrength,0f..3f,{blurStrength=it},{save("blur_strength",blurStrength)},
-      help="Softens pixelation, especially on the inner screen. Default: 75%.",onReset={blurStrength=RenderQuality.DEFAULT_BLUR;save("blur_strength",blurStrength)})
+      help="Softens pixelation, especially on the inner screen. Default: 300% (maximum).",onReset={blurStrength=RenderQuality.DEFAULT_BLUR;save("blur_strength",blurStrength)})
     }
     val intensitySlider:@Composable ()->Unit={
      SliderRow(stringResource(R.string.glass_lab_intensity),"${lgIntensity.roundToInt()}%",lgIntensity,0f..100f,{lgIntensity=it.roundToInt().toFloat()},{save("lg_strength",(lgIntensity/50f).coerceIn(0f,2f))},
-      onReset={lgIntensity=50f;save("lg_strength",1f)})
+      onReset={lgIntensity=100f;save("lg_strength",2f)})
     }
 
     val homeTab:@Composable ()->Unit={
@@ -265,9 +265,7 @@ class MainActivity:ComponentActivity(){
         TextButton(onClick={motionInnerStrength=1f;motionCoverStrength=1f;motionSmoothing=90f;prefs.edit().putFloat("motion_glass_inner_strength",1f).putFloat("motion_glass_cover_strength",1f).putFloat("motion_glass_smoothing",90f).apply();MotionGlass.recenter()}){Text(stringResource(R.string.motion_glass_reset))}
        }
       }
-      Text("Motion prediction (test)",style=MaterialTheme.typography.bodyLarge)
-      Segmented(listOf("Off","Balanced","Responsive"),motionPredict){motionPredict=it;prefs.edit().putInt("motion_predict_mode",it).apply()}
-      Text("The hinge angle arrives only 25 times a second. Balanced and Responsive guess the movement between two readings and react sooner. Off is the previous behavior.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+      SwitchRow("Motion prediction",motionPredict!=0,help="The hinge angle arrives only 25 times a second. When on, the animation guesses the movement between two readings (Balanced) so it feels smoother and reacts sooner. On by default."){motionPredict=if(it)1 else 0;prefs.edit().putInt("motion_predict_mode",motionPredict).apply()}
       SwitchRow("Stop animation when held still",resumePauseMovement,help="Off by default: the animation stays frozen while the hinge is still. On: after the delay below it ends on the normal screen, and starts again when you move the hinge by 5°."){resumePauseMovement=it;booleanSetting(HingePausePolicy.RESUME_MOVEMENT_KEY,it)}
       if(resumePauseMovement)SliderRow("Stop delay","%.1f s".format(holdDelay),holdDelay,.5f..5f,{holdDelay=it},{prefs.edit().putInt(HingePausePolicy.HOLD_KEY,(holdDelay*10).roundToInt()*100).apply()},
        help="How long the hinge must stay still before the animation stops. Default: 1.5 s.",onReset={holdDelay=1.5f;prefs.edit().putInt(HingePausePolicy.HOLD_KEY,HingePausePolicy.HOLD_MS.toInt()).apply()})
