@@ -182,6 +182,7 @@ class MainActivity:ComponentActivity(){
     }
 
     val homeTab:@Composable ()->Unit={
+     FoldServiceWarning()
      /* A newer release exists on GitHub (GitHub build only): one tap downloads, checks and installs it. */
      UpdateChecker.pendingState.value?.let{update->
       SettingsCard("Update available","Fold Live ${update.version} is ready to install."){

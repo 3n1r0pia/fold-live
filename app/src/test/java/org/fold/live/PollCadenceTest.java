@@ -21,4 +21,17 @@ public class PollCadenceTest {
   assertEquals(32,e.period(3850,1,172,true,false));
   assertEquals(4,e.period(3900,4,172,true,false));
  }
+ @Test public void heldStillSessionReadsSlowlyAndAnyMovementExits(){
+  PollCadence.Endpoint e=new PollCadence.Endpoint();
+  assertEquals(4,e.period(0,90,172,true,true));
+  assertEquals(4,e.period(249,90,172,true,true));
+  assertEquals(32,e.period(250,90,172,true,true));
+  assertEquals(32,e.period(2000,90,172,true,true));
+  assertEquals(4,e.period(2032,91,172,true,true));
+  assertEquals(32,e.period(2300,91,172,true,true));
+  assertEquals(4,e.period(2400,91,172,false,true));
+  assertEquals(4,e.period(2500,91,172,true,true));
+  assertEquals(4,e.period(2600,180,172,true,true));
+  assertEquals(4,e.period(2900,90,172,true,false));
+ }
 }
