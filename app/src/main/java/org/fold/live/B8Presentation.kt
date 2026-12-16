@@ -472,7 +472,7 @@ internal object B8Presentation {
   private var committedAngle=Float.NaN
   private var draws=0;private var commits=0;private var excluded=false;private var childExcluded=false
   private var maxDrawMs=0L;private var maxCommitMs=0L;private var maxMovingGapMs=0L;private var wasMoving=false
-  private var rejection="not drawn";private var visual=Float.NaN;private var drawnAt=0L
+  private var rejection="not drawn";private var visual=Float.NaN;private var drawnAt=0L;private val predictor=AnglePredictor()
   private var held=outgoing;private var requestedAngle=Float.NaN
   private val bufferCapacity=B8BufferCapacity()
   private var bufferChanges=0
@@ -586,7 +586,8 @@ internal object B8Presentation {
       val movingGap=B8RenderPolicy.movingGap(now,drawnAt,wasMoving)
       if(movingGap>maxMovingGapMs&&movingGap>=100)RecoveryLog.add("B8 MOVING_GAP session=$token D$panelId from=$lastDrawPhysical to=$identity gapMs=$movingGap priorReason=$rejection; software draw gap")
       maxMovingGapMs=maxOf(maxMovingGapMs,movingGap);lastDrawPhysical=identity
-      visual=FrameSmoothing.step(visual,raw,if(drawnAt==0L)8.33f else (now-drawnAt).toFloat().coerceIn(1f,50f),FrameSmoothing.DEFAULT_MS);drawnAt=now
+      val predictMode=prefs.getInt("motion_predict_mode",0)
+      visual=FrameSmoothing.step(visual,predictor.target(raw,now,predictMode),if(drawnAt==0L)8.33f else (now-drawnAt).toFloat().coerceIn(1f,50f),AnglePredictor.smoothingMs(predictMode));drawnAt=now
       wasMoving=animate&&B8RenderPolicy.needsAnimation(visual,raw)
       canvas.scale(canvas.width.toFloat()/w,canvas.height.toFloat()/h)
       drawScene(canvas,held,identity,w,h,d.rotation,raw){target,image,style->
@@ -684,7 +685,7 @@ internal object B8Presentation {
   }
   private var closed=false;private var queued=false;private val pipeline=B8FramePipeline();private val frameRate=FoldFrameRate();private val pauseAnimation=B8PauseAnimation()
   private var geometryEpoch=0L;private var drawnAt=0L;private var submittedFrames=0;private var maxLatchMs=0L
-  private var visual=Float.NaN;private var angle=Float.NaN;private var animated=false
+  private var visual=Float.NaN;private var angle=Float.NaN;private var animated=false;private val predictor=AnglePredictor()
   private var committedAngle=Float.NaN
   private var frames=0;private var gap=0L;private var delay=0L;private var starvedAt=0L
   private var nativeFrames=0;private var firstNativeAt=0L;private var maxAngleLag=0f
@@ -759,7 +760,8 @@ internal object B8Presentation {
    val inner=minOf(width,height).toFloat()/maxOf(width,height)>.7f
    visual=FrameSmoothing.start(visual,raw,inner,true,prefs.getBoolean("startup_easing",true))
    val stepMs=if(drawnAt==0L)8.33f else FrameSmoothing.frameIntervalMs(drawnVsyncNanos,vsyncNanos,producer.preferredFrameRate)
-     visual=FrameSmoothing.handoffStep(visual,raw,stepMs,FrameSmoothing.DEFAULT_MS,sessionOpenAngle)
+     val predictMode=prefs.getInt("motion_predict_mode",0)
+     visual=FrameSmoothing.handoffStep(visual,predictor.target(raw,now,predictMode),stepMs,AnglePredictor.smoothingMs(predictMode),sessionOpenAngle)
    gap=maxOf(gap,B8RenderPolicy.movingGap(now,drawnAt,animated&&B8RenderPolicy.needsAnimation(visual,raw)))
    val renderedAngle=visual;val pauseToken=pauseReturnAt
    val returnFrame=pauseAnimation.frame(pauseToken,now,if(pauseToken>0&&committedAngle.isFinite())committedAngle else renderedAngle,inner,sessionOpenAngle)

@@ -1,6 +1,39 @@
 package org.fold.live
 import kotlin.math.abs
 import kotlin.math.exp
+/**
+ * Samsung's hinge sensor delivers a new whole-degree angle only every ~40 ms (25 per second, measured 16 Dec 2026), while the
+ * screens draw 120 times a second. Between two readings this estimates where the hinge is going from the last two
+ * readings and leads the raw angle by at most one reading interval, so the picture keeps moving instead of stepping.
+ * The lead is capped, fades away when no reading arrives (the hinge stopped) and is dropped at once on a reversal.
+ * Mode 0 changes nothing.
+ */
+internal class AnglePredictor {
+ private var lastRaw=Float.NaN
+ private var lastAt=0L
+ private var vel=0f // degrees per millisecond
+ fun target(raw:Float,nowMs:Long,mode:Int):Float {
+  if(mode<=0||!raw.isFinite()||!lastRaw.isFinite()||abs(raw-lastRaw)>45f){lastRaw=raw;lastAt=nowMs;vel=0f;return raw}
+  if(raw!=lastRaw){
+   val dt=(nowMs-lastAt).coerceAtLeast(1L)
+   if(dt>120L)vel=0f else{
+    val measured=(raw-lastRaw)/dt
+    vel=if(vel*measured<0f)measured*.5f else vel+.5f*(measured-vel)
+   }
+   lastRaw=raw;lastAt=nowMs
+  }
+  val age=(nowMs-lastAt).toFloat()
+  val lead=if(age<=HORIZON_MS)age else HORIZON_MS*(1f-(age-HORIZON_MS)/HORIZON_MS).coerceIn(0f,1f)
+  return (raw+(vel*lead).coerceIn(-MAX_LEAD,MAX_LEAD)).coerceIn(0f,180f)
+ }
+ companion object{
+  const val HORIZON_MS=40f
+  const val MAX_LEAD=4f
+  /** Smoothing time per mode: 0 = the previous 120 ms, 1 = balanced, 2 = responsive. */
+  fun smoothingMs(mode:Int)=when(mode){1->70f;2->40f;else->FrameSmoothing.DEFAULT_MS}
+ }
+}
+
 /** Causal, bounded interpolation; no prediction or overshoot when folding reverses. */
 internal object FrameSmoothing {
  const val SMOOTH_MS=120f
@@ -33,7 +66,7 @@ internal object FrameSmoothing {
   if(!target.isFinite())return current
   val goal=target.coerceIn(0f,180f)
   if(!current.isFinite())return goal
-  val next=current+(goal-current)*(1f-exp(-elapsed/sanitize(smoothingMs)))
+  val next=current+(goal-current)*(1f-exp(-elapsed/smoothingMs.coerceIn(10f,400f)))
   return if(abs(next-goal)<.01f)goal else next.coerceIn(minOf(current,goal),maxOf(current,goal))
  }
 }
