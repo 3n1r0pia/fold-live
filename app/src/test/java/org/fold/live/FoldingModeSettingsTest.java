@@ -72,7 +72,7 @@ public class FoldingModeSettingsTest {
   GlassEffectSettings.initialize(prefs);restart();assertRoute(true);
   assertEquals(100,GlassEffectSettings.resolution(prefs));
   assertEquals(.5f,prefs.getFloat("intensity",0),0);
-  assertEquals(.75f,prefs.getFloat("blur_strength",0),0);
+  assertEquals(3f,prefs.getFloat("blur_strength",0),0);
   assertFalse(prefs.contains("full_resolution_glass"));
   assertFalse(prefs.contains("motion_glass_invert"));
   assertEquals(2448,GlassEffectSettings.bufferDimension(prefs,2448));

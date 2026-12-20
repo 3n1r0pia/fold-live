@@ -18,10 +18,10 @@ object WhatsNew{
  private const val KEY="whats_new_seen"
  /** Short summary of the current version. Edit this list for every release. */
  val changes=listOf(
-  "Much smoother blur: the blocky squares in the blurred area are gone.",
-  "Motion prediction (on by default) makes the animation feel smoother and more responsive.",
-  "Blur and Liquid Glass intensity now start at maximum; Motion glass starts off.",
-  "Fewer hinge readings while moving, and a warning if two Fold Live copies are enabled."
+  "Blur Glass on the cover screen now spreads more gradually, and the faint lines in the blur are gone.",
+  "Liquid Glass: smoother, stronger depth shading that reaches the outer edge without ever turning the window black.",
+  "The glass sliders are now only on the second page.",
+  "While StandBy 2 is on in Folio, \"Stop animation when held still\" stays on."
  )
  const val DONATE_NOTE="If you enjoy Fold Live, please consider making a small donation."
 

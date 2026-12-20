@@ -14,6 +14,8 @@ public final class HingePausePolicy {
  private long since=-1,lastSample=-1,heldAt;
  private float anchor=Float.NaN,low=Float.NaN,high=Float.NaN;
  public static final String RESUME_MOVEMENT_KEY="hinge_pause_resume_movement";
+ /** The saved choice, or always on while Folio has StandBy 2 on (the user cannot turn it off then). */
+ public static boolean resumeOnMovement(boolean saved,android.content.Context context){return FolioStandBy.INSTANCE.active(context)||saved;}
  private int source,route=-1;
  private boolean resumeMovement;
  private String decision="waiting";

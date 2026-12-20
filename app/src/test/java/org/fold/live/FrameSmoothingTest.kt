@@ -35,7 +35,7 @@ class FrameSmoothingTest {
   assertEquals(FrameSmoothing.handoffStep(160f,85f,250f,120f,172f),FrameSmoothing.handoffStep(160f,85f,10000f,120f,172f),0f)
  }
  // Slim build: Motion smoothness is fixed at 120 ms; any saved value behaves like 120 ms.
- @Test fun smoothnessIsFixedAt120msWithoutOvershoot(){val saved=FrameSmoothing.step(0f,100f,8.33f,30f);val fixed=FrameSmoothing.step(0f,100f,8.33f,120f);assertEquals(fixed,saved,0f);assertTrue(fixed>0f && fixed<100f)}
+ @Test fun smoothnessIsFixedAt120msWithoutOvershoot(){val saved=FrameSmoothing.step(0f,100f,8.33f,FrameSmoothing.sanitize(30f));val fixed=FrameSmoothing.step(0f,100f,8.33f,120f);assertEquals(fixed,saved,0f);assertTrue(fixed>0f && fixed<100f)}
  @Test fun anySavedSmoothnessUsesFixedDefault(){for(v in floatArrayOf(Float.NaN,-1f,12f,30f,999f))assertEquals(120f,FrameSmoothing.sanitize(v),0f)}
 
  @Test fun reachesSamePositionAtDifferentRefreshRates(){

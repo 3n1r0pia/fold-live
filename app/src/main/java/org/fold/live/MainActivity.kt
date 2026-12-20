@@ -136,6 +136,8 @@ class MainActivity:ComponentActivity(){
     var folioOk by remember{mutableStateOf(false)}
     var folioState by remember{mutableIntStateOf(0)}
     var deviceOk by remember{mutableStateOf(false)}
+    /* StandBy 2 is on in Folio: "Stop animation when held still" is then on and cannot be turned off */
+    var standByLocked by remember{mutableStateOf(false)}
     LaunchedEffect(Unit){while(true){missing=missingPermissions();enabled=prefs.getBoolean("enabled",false);status=LiveAngles.status+"\n"+LiveAngles.handoffStatus
      shizukuOk=runCatching{PrivilegedAccess.pingBinder()&&PrivilegedAccess.checkSelfPermission()==0}.getOrDefault(false)
      /* 0 ok, 1 Folio not installed, 2 installed but not the Home app, 3 anything else; extra folio_sim=1..3 simulates a case (adb: am start -S ... --ei folio_sim 1) */
@@ -145,6 +147,7 @@ class MainActivity:ComponentActivity(){
       FolioWallpaperFeed.status.let{it.contains("not answering")||it.contains("failed")}->3
       else->0}
      folioOk=folioState==0
+     standByLocked=FolioStandBy.active(this@MainActivity)
      deviceOk=LiveAngles.fresh()&&missing.isEmpty()
      delay(600)}}
     BackHandler(enabled=tab!=0){tab=0}
@@ -201,7 +204,6 @@ class MainActivity:ComponentActivity(){
      }
      Text(stringResource(R.string.ui_your_glass),Modifier.padding(top=6.dp),style=MaterialTheme.typography.titleLarge)
      GlassStylePicker(listOf(stringResource(R.string.ui_glass_clear),stringResource(R.string.ui_glass_blur),stringResource(R.string.ui_glass_liquid)),glassStyle()){chooseStyle(it)}
-     if(blurGlass)SettingsCard("",""){blurSlider()} else if(liquidGlass>0f)SettingsCard("",""){intensitySlider()}
      // Shown only while something Fold Live needs is missing (first launch goes through SetupActivity).
      if(missing.isNotEmpty()){
       SettingsCard(stringResource(R.string.permissions_needed_title),stringResource(R.string.permissions_needed_subtitle)){
@@ -266,8 +268,8 @@ class MainActivity:ComponentActivity(){
        }
       }
       SwitchRow("Motion prediction",motionPredict!=0,help="The hinge angle arrives only 25 times a second. When on, the animation guesses the movement between two readings (Balanced) so it feels smoother and reacts sooner. On by default."){motionPredict=if(it)1 else 0;prefs.edit().putInt("motion_predict_mode",motionPredict).apply()}
-      SwitchRow("Stop animation when held still",resumePauseMovement,help="Off by default: the animation stays frozen while the hinge is still. On: after the delay below it ends on the normal screen, and starts again when you move the hinge by 5°."){resumePauseMovement=it;booleanSetting(HingePausePolicy.RESUME_MOVEMENT_KEY,it)}
-      if(resumePauseMovement)SliderRow("Stop delay","%.1f s".format(holdDelay),holdDelay,.5f..5f,{holdDelay=it},{prefs.edit().putInt(HingePausePolicy.HOLD_KEY,(holdDelay*10).roundToInt()*100).apply()},
+      SwitchRow("Stop animation when held still",resumePauseMovement||standByLocked,help="Off by default: the animation stays frozen while the hinge is still. On: after the delay below it ends on the normal screen, and starts again when you move the hinge by 5°."+(if(standByLocked)"\n\nAlways on while StandBy 2 is on in Folio." else ""),locked=standByLocked){resumePauseMovement=it;booleanSetting(HingePausePolicy.RESUME_MOVEMENT_KEY,it)}
+      if(resumePauseMovement||standByLocked)SliderRow("Stop delay","%.1f s".format(holdDelay),holdDelay,.5f..5f,{holdDelay=it},{prefs.edit().putInt(HingePausePolicy.HOLD_KEY,(holdDelay*10).roundToInt()*100).apply()},
        help="How long the hinge must stay still before the animation stops. Default: 1.5 s.",onReset={holdDelay=1.5f;prefs.edit().putInt(HingePausePolicy.HOLD_KEY,HingePausePolicy.HOLD_MS.toInt()).apply()})
      }
 

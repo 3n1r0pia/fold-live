@@ -139,6 +139,8 @@ uniform float winRadius;  // corner radius of the moving window in pixels (from 
  float coverBackdropWeight(float coordinate,float footprint,float support){
   return (1.0-clamp(support,0.0,1.0))*(1.0-smoothstep(-footprint,0.0,coordinate));
  }
+ // Rotates a sample offset by a per-pixel angle (cos,sin): a fixed pattern that breaks the straight lines of a regular tap grid.
+ float2 rotJ(float2 v,float2 cs){return float2(cs.x*v.x-cs.y*v.y,cs.y*v.x+cs.x*v.y);}
  ${MotionGlassShader.source}
  half4 main(float2 p) {
   float2 uv=(p-origin)/extent;
@@ -240,7 +242,9 @@ uniform float winRadius;  // corner radius of the moving window in pixels (from 
   if(inner<0.5 && reflectedCover<0.5)blurEdge=clamp(blurEdge,0.0,1.0); // cover blur starts at 0% (was 35%): the blur spans the whole screen
   // Exponent 2.0 (was 1.35): the blur ramps up later, so the part of the picture near the still side keeps its detail.
   // The maximum radius (blurEdge = 1) is unchanged.
-  float radius=72.0*motionL*pow(clamp(blurEdge,0.0,1.0),2.0);
+  // Cover only: the exponent eases from 2.0 (just the far edge) to 1.2 as the fold advances, so the blur is spread over the screen.
+  float blurExponent=inner>0.5 ? 2.0 : mix(1.7,0.85,clamp(motionL,0.0,1.0));
+  float radius=72.0*motionL*pow(clamp(blurEdge,0.0,1.0),blurExponent);
   radius*=blurStrength*(inner>0.5?1.25:1.0);
   // Liquid Glass, part 1: a lens at the panel borders. Content near the free edge and the
   // top/bottom borders is pulled inward (magnified), growing with the fold. liquid=0 changes nothing.
@@ -292,6 +296,8 @@ uniform float winRadius;  // corner radius of the moving window in pixels (from 
   float2 footprint=max((0.5+aaStrength)/texSize,float2(radius)*0.75/texSize);
   half3 color=half3(0);
   float support=0.0;
+  float jitterAngle=6.2831853*fract(52.9829189*fract(dot(p,float2(0.06711056,0.00583715))));
+  float2 jitter=float2(cos(jitterAngle),sin(jitterAngle));
   if(radius<0.01){
    float2 coverage=smoothstep(-footprint,footprint,sourceUV)*(1.0-smoothstep(1.0-footprint,1.0+footprint,sourceUV));
    support=coverage.x*coverage.y;
@@ -303,17 +309,17 @@ uniform float winRadius;  // corner radius of the moving window in pixels (from 
    /* Second pass against the leftover cubes: eight reads (a square plus a wider diamond between them) and a slightly coarser mip for large radii. */
    float lightLod=log2(max(1.0,radius))+0.3*smoothstep(3.0,12.0,radius);
    float lightFade=smoothstep(1.5,4.0,radius);
-   float2 lightStep=float2(0.35*radius)/texSize*lightFade;
-   float2 lightWide=float2(0.75*radius)/texSize*lightFade;
+   float sPx=0.35*radius*lightFade;
+   float wPx=0.75*radius*lightFade;
    float2 lightBase=clamp(sourceUV,float2(0),float2(1))+lgOff;
-   half3 lightSum=sampleLevel(lgMir(lightBase+float2(-lightStep.x,-lightStep.y))*texSize,lightLod)
-    +sampleLevel(lgMir(lightBase+float2(lightStep.x,-lightStep.y))*texSize,lightLod)
-    +sampleLevel(lgMir(lightBase+float2(-lightStep.x,lightStep.y))*texSize,lightLod)
-    +sampleLevel(lgMir(lightBase+float2(lightStep.x,lightStep.y))*texSize,lightLod)
-    +sampleLevel(lgMir(lightBase+float2(lightWide.x,0.0))*texSize,lightLod)
-    +sampleLevel(lgMir(lightBase+float2(-lightWide.x,0.0))*texSize,lightLod)
-    +sampleLevel(lgMir(lightBase+float2(0.0,lightWide.y))*texSize,lightLod)
-    +sampleLevel(lgMir(lightBase+float2(0.0,-lightWide.y))*texSize,lightLod);
+   half3 lightSum=sampleLevel(lgMir(lightBase+rotJ(float2(-sPx,-sPx),jitter)/texSize)*texSize,lightLod)
+    +sampleLevel(lgMir(lightBase+rotJ(float2(sPx,-sPx),jitter)/texSize)*texSize,lightLod)
+    +sampleLevel(lgMir(lightBase+rotJ(float2(-sPx,sPx),jitter)/texSize)*texSize,lightLod)
+    +sampleLevel(lgMir(lightBase+rotJ(float2(sPx,sPx),jitter)/texSize)*texSize,lightLod)
+    +sampleLevel(lgMir(lightBase+rotJ(float2(wPx,0.0),jitter)/texSize)*texSize,lightLod)
+    +sampleLevel(lgMir(lightBase+rotJ(float2(-wPx,0.0),jitter)/texSize)*texSize,lightLod)
+    +sampleLevel(lgMir(lightBase+rotJ(float2(0.0,wPx),jitter)/texSize)*texSize,lightLod)
+    +sampleLevel(lgMir(lightBase+rotJ(float2(0.0,-wPx),jitter)/texSize)*texSize,lightLod);
    color=lightSum*half(0.125*support);
   }else{
   // The 25 taps sit one radius apart and each reads a mip whose texels are one radius wide, so the blocks did not
@@ -326,7 +332,7 @@ uniform float winRadius;  // corner radius of the moving window in pixels (from 
    for(int x=-2;x<=2;x++) {
     float wx=x==0?6.0:(abs(float(x))==1.0?4.0:1.0);
     float wy=y==0?6.0:(abs(float(y))==1.0?4.0:1.0);
-    float2 sampleUV=sourceUV+float2(float(x),float(y))*radius/texSize;
+    float2 sampleUV=sourceUV+rotJ(float2(float(x),float(y))*radius,jitter)/texSize;
     float2 coverage=smoothstep(-footprint,footprint,sampleUV)*(1.0-smoothstep(1.0-footprint,1.0+footprint,sampleUV));
     float weight=coverage.x*coverage.y*wx*wy/256.0;
     support+=weight;
@@ -372,7 +378,16 @@ uniform float winRadius;  // corner radius of the moving window in pixels (from 
    color.b+=(cb.b-cm.b)*w;
   }
   float darkening=windowShadeAmount(motionL,shadeEdge,intensity);
+  if(liquid>0.5){
+   // Liquid Glass: the depth shading starts at the crease and builds smoothly towards the free edge; it saturates at 93%
+   // so the window never goes fully black (the panel stays opaque and readable).
+   float shadeX=motionL*pow(clamp(shadeEdge,0.0,1.0),1.3)*intensity;
+   darkening=0.93*(1.0-exp(-3.6*shadeX));
+  }
   color*=half(1.0-darkening);
+  // Liquid Glass lights added below (veil, rim light, mirrored colours) are dimmed by the same depth shading,
+  // so the dark gradient also reaches the outer border instead of a bright cyan band.
+  float lgKeep=1.0-darkening;
   // Liquid Glass, part 3: bright rim, moving glint and a little extra color inside the glass.
   if(lgL>0.001){
    float rimLine=1.0-smoothstep(0.0,inner>0.5?0.02:0.035,lgFree);
@@ -387,11 +402,11 @@ uniform float winRadius;  // corner radius of the moving window in pixels (from 
    half lum=dot(color,half3(0.299,0.587,0.114));
    float lgInner=inner>0.5?0.35:1.0; // the inner panel keeps the original depth shading; glass touches it much less
    color=mix(half3(lum),color,half(1.0+0.35*lgL*vib*lgInner));
-   color+=half3(half(spec*0.42*lgL*lgVisible))+half3(half(glint*0.07*lgL*lgVisible*lgInner));
+   color+=half3(half(spec*0.42*lgL*lgVisible*mix(1.0,lgKeep,0.85)))+half3(half(glint*0.07*lgL*lgVisible*lgInner*lgKeep));
    // Frosted glass: soft white haze that thickens toward the rim, plus a faint pink/cyan tint on the rim.
    float lgBandH=clamp(exp(-lgFree*9.0)+0.5*exp(-lgTop*14.0),0.0,1.0);
    float lgHaze=clamp(lgL*lgVisible*(0.04+0.025*rimGlow)*lgInner*(0.15+0.85*lgBandH),0.0,0.5);
-   half3 lgLight=clamp(color*1.35+half3(0.06),half3(0.0),half3(1.0)); // veil takes the wallpaper's own colour, not white
+   half3 lgLight=clamp(color*1.35+half3(half(0.06*lgKeep)),half3(0.0),half3(1.0)); // veil takes the wallpaper's own colour, not white
    color=mix(color,lgLight,half(lgHaze*3.0));
    // Rim light takes its colour from the wallpaper behind (brightened, more saturated), never a fixed tint.
    // The lit colours of the wallpaper (reds, oranges, pinks...) glow along the rim, like Apple's glass
@@ -399,7 +414,7 @@ uniform float winRadius;  // corner radius of the moving window in pixels (from 
    float lgBand=clamp(exp(-lgFree*9.0)+0.5*exp(-lgTop*14.0),0.0,1.0);
    half3 lgSat=mix(half3(lum),color,half(2.4));
    half lgChroma=half(clamp((max(color.r,max(color.g,color.b))-min(color.r,min(color.g,color.b)))*2.2,0.0,1.0));
-   half3 lgRimCol=clamp(lgSat*1.35+half3(0.04),half3(0.0),half3(1.0));
+   half3 lgRimCol=clamp(lgSat*1.35+half3(half(0.04*lgKeep)),half3(0.0),half3(1.0))*half(lgKeep);
    color=mix(color,lgRimCol,half(lgBand*lgL*lgVisible)*(0.25+0.55*lgChroma));
    // Ray-traced look: the bright colours just inside the glass are mirrored onto its border line.
    // As in Folio's LiquidGlassRim, the extra texture read is done only inside the thin rim band:
@@ -411,7 +426,7 @@ uniform float winRadius;  // corner radius of the moving window in pixels (from 
     lgIn=lgIn/(length(lgIn)+0.00001);
     half3 lgRefl=sampleLevel(lgMir(clamp(sourceUV,float2(0),float2(1))+lgIn*0.07)*texSize,3.0);
     half lgRl=dot(lgRefl,half3(0.299,0.587,0.114));
-    half3 lgReflCol=clamp(mix(half3(lgRl),lgRefl,half(2.6))*1.5,half3(0.0),half3(1.0));
+    half3 lgReflCol=clamp(mix(half3(lgRl),lgRefl,half(2.6))*1.5,half3(0.0),half3(1.0))*half(lgKeep);
     half lgReflChroma=half(clamp((max(lgRefl.r,max(lgRefl.g,lgRefl.b))-min(lgRefl.r,min(lgRefl.g,lgRefl.b)))*2.5,0.0,1.0));
     color=mix(color,lgReflCol,half(lgThin*lgL*lgVisible*0.8*sheen+lgThin*lgL*lgVisible*0.2)*lgReflChroma);
    }

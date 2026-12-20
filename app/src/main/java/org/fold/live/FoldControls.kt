@@ -38,11 +38,11 @@ import androidx.compose.ui.unit.dp
  if(show)AlertDialog(onDismissRequest={show=false},title={Text(title)},text={Column(Modifier.verticalScroll(rememberScrollState())){Text(help)}},confirmButton={TextButton(onClick={show=false}){Text("Done")}})
 }
 
-@Composable internal fun SwitchRow(label:String,checked:Boolean,help:String?=null,onChange:(Boolean)->Unit){
+@Composable internal fun SwitchRow(label:String,checked:Boolean,help:String?=null,locked:Boolean=false,onChange:(Boolean)->Unit){
  Row(Modifier.fillMaxWidth().heightIn(min=48.dp),verticalAlignment=Alignment.CenterVertically){
   Text(label,Modifier.weight(1f),style=MaterialTheme.typography.bodyLarge)
   if(help!=null)InfoButton(label,help)
-  Switch(checked,onChange,modifier=Modifier.semantics{contentDescription=label},colors=SwitchDefaults.colors(
+  Switch(checked,onChange,enabled=!locked,modifier=Modifier.semantics{contentDescription=label},colors=SwitchDefaults.colors(
    checkedThumbColor=Color.White,checkedTrackColor=Color(0xff34c759),checkedBorderColor=Color.Transparent,
    uncheckedThumbColor=Color.White,uncheckedTrackColor=MaterialTheme.colorScheme.outline.copy(alpha=.45f),uncheckedBorderColor=Color.Transparent))
  }
