@@ -396,6 +396,48 @@ public class LayerHost extends Binder {
         return b.toString();
     }
 
+    private Panel attachPanel(Display d, int id, String key) {
+        Context wc = this.context.createDisplayContext(d).createWindowContext(this.type, null);
+        WindowManager wm = (WindowManager) wc.getSystemService(Context.WINDOW_SERVICE);
+        View view = new AnonymousClass3(wc, id);
+        view.setImportantForAccessibility(4);
+        WindowManager.LayoutParams lp = new WindowManager.LayoutParams(-1, -1, this.type, 18350360, -1);
+        lp.packageName = this.context.getPackageName();
+        lp.setTitle(PhotoOrder.TITLE);
+        lp.windowAnimations = 0;
+        lp.rotationAnimation = 3;
+        lp.setFitInsetsTypes(0);
+        lp.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS;
+        this.operation = "Attach photo window on display " + id;
+        this.journal.phase("Attach photo window on display " + id);
+        wm.addView(view, lp);
+        this.windowAdds++;
+        this.journal.phase("Attached display " + id);
+        return new Panel(wm, view, key);
+    }
+
+    /** Samsung recreated its wallpaper in front of the photo: add a new photo window on top, then drop the old one. */
+    void bringToFront(Set<Integer> displays) {
+        if (!this.running) {
+            return;
+        }
+        for (Integer id : displays) {
+            final Panel old = this.panels.get(id);
+            Display d = this.displayManager.getDisplay(id);
+            if (old == null || d == null || !d.isValid()) {
+                continue;
+            }
+            try {
+                this.panels.put(id, attachPanel(d, id, old.key));
+                trace("Photo was behind the Samsung wallpaper on display " + id + "; moved in front");
+                /* The old window stays until the new one has drawn, so nothing flashes. */
+                this.main.postDelayed(old::remove, 500L);
+            } catch (Throwable e) {
+                recordFailure(e);
+            }
+        }
+    }
+
     void refresh() {
         DisplayManager dm;
         Display[] displayArr;
@@ -445,24 +487,8 @@ public class LayerHost extends Binder {
                         this.operation = "Create photo window context on display " + id;
                         displayArr = displays;
                         this.journal.phase("Create photo window context on display " + id + " (" + key + ")");
-                        Context wc = this.context.createDisplayContext(d).createWindowContext(this.type, null);
-                        WindowManager wm = (WindowManager) wc.getSystemService(Context.WINDOW_SERVICE);
-                        View view = new AnonymousClass3(wc, id);
-                        view.setImportantForAccessibility(4);
-                        WindowManager.LayoutParams lp = new WindowManager.LayoutParams(-1, -1, this.type, 18350360, -1);
-                        lp.packageName = this.context.getPackageName();
-                        lp.setTitle("Fold persistent wallpaper photo");
-                        lp.windowAnimations = 0;
-                        lp.rotationAnimation = 3;
-                        lp.setFitInsetsTypes(0);
-                        lp.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS;
-                        this.operation = "Attach photo window on display " + id;
                         i = length;
-                        this.journal.phase("Attach photo window on display " + id);
-                        wm.addView(view, lp);
-                        this.windowAdds++;
-                        this.journal.phase("Attached display " + id);
-                        this.panels.put(Integer.valueOf(id), new Panel(wm, view, key));
+                        this.panels.put(Integer.valueOf(id), attachPanel(d, id, key));
                     }
                 } else {
                     dm = dm2;

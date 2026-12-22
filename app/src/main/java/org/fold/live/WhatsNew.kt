@@ -18,10 +18,7 @@ object WhatsNew{
  private const val KEY="whats_new_seen"
  /** Short summary of the current version. Edit this list for every release. */
  val changes=listOf(
-  "Blur Glass on the cover screen now spreads more gradually, and the faint lines in the blur are gone.",
-  "Liquid Glass: smoother, stronger depth shading that reaches the outer edge without ever turning the window black.",
-  "The glass sliders are now only on the second page.",
-  "While StandBy 2 is on in Folio, \"Stop animation when held still\" stays on."
+  "Fixed: the Samsung wallpaper could show instead of your Folio wallpaper in Recents and other in-between screens."
  )
  const val DONATE_NOTE="If you enjoy Fold Live, please consider making a small donation."
 

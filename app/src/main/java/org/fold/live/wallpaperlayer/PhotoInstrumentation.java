@@ -16,6 +16,8 @@ public class PhotoInstrumentation extends Instrumentation {
  final java.util.ArrayDeque<String> transitionHistory=new java.util.ArrayDeque<>();
  final java.util.ArrayDeque<String> windowSnapshots=new java.util.ArrayDeque<>();
  final java.util.concurrent.ExecutorService traceWorker=java.util.concurrent.Executors.newSingleThreadExecutor();
+ /* Elapsed time of the next check that the photo is still in front of the Samsung wallpaper; 0 = none due. */
+ volatile long orderCheckAt;
  volatile boolean captureBusy;long lastCapture;long reportNumber;
  synchronized void transition(String text){
   String event=SystemClock.elapsedRealtime()+" "+text;
@@ -49,9 +51,9 @@ public class PhotoInstrumentation extends Instrumentation {
    automation.adoptShellPermissionIdentity("android.permission.INTERNAL_SYSTEM_WINDOW","android.permission.MANAGE_ACTIVITY_TASKS","android.permission.ACCESS_SURFACE_FLINGER");
    unlockTrace=new UnlockTrace(getTargetContext(),automation);
    publish("Registered photo host started; shell window permission adopted");
-   screenEvents=new BroadcastReceiver(){public void onReceive(Context c,Intent intent){if(host!=null)host.screenEvent(intent.getAction());else transition("Screen event "+intent.getAction());}};
-   IntentFilter filter=new IntentFilter();filter.addAction(Intent.ACTION_SCREEN_ON);filter.addAction(Intent.ACTION_SCREEN_OFF);filter.addAction(Intent.ACTION_USER_PRESENT);
-   // These three actions are protected system broadcasts. USER_PRESENT may be sent
+   screenEvents=new BroadcastReceiver(){public void onReceive(Context c,Intent intent){if(!Intent.ACTION_SCREEN_OFF.equals(intent.getAction()))orderCheckAt=SystemClock.elapsedRealtime()+1500;if(Intent.ACTION_WALLPAPER_CHANGED.equals(intent.getAction()))transition("Android wallpaper changed");else if(host!=null)host.screenEvent(intent.getAction());else transition("Screen event "+intent.getAction());}};
+   IntentFilter filter=new IntentFilter();filter.addAction(Intent.ACTION_SCREEN_ON);filter.addAction(Intent.ACTION_SCREEN_OFF);filter.addAction(Intent.ACTION_USER_PRESENT);filter.addAction(Intent.ACTION_WALLPAPER_CHANGED);
+   // These actions are protected system broadcasts. USER_PRESENT may be sent
    // by SystemUI, which a NOT_EXPORTED receiver cannot receive on some firmware.
    getTargetContext().registerReceiver(screenEvents,filter,Context.RECEIVER_EXPORTED);
    runOnMainSync(()->{
@@ -85,7 +87,10 @@ public class PhotoInstrumentation extends Instrumentation {
    });
    File photo=new File(getTargetContext().getFilesDir(),"photo.jpg");
    long photoVersion=photo.lastModified(),nextReport=0;String albumVersion=PanelPhotos.version(getTargetContext());
+   orderCheckAt=SystemClock.elapsedRealtime()+5000;int retained=host.retainedChanges;
    while(true){
+    if(host.retainedChanges!=retained){retained=host.retainedChanges;orderCheckAt=SystemClock.elapsedRealtime()+3000;}
+    long due=orderCheckAt;if(due!=0&&SystemClock.elapsedRealtime()>=due){orderCheckAt=0;checkOrder();}
     if(!host.running || SystemClock.elapsedRealtime()>=nextReport){
      runOnMainSync(()->lastReport=host.report());publish(lastReport);nextReport=SystemClock.elapsedRealtime()+3000;
     }
@@ -115,6 +120,12 @@ public class PhotoInstrumentation extends Instrumentation {
    if(automation!=null)try{automation.dropShellPermissionIdentity();}catch(Throwable ignored){}
    running=false;finish(0,new Bundle());
   }
+ }
+ private void checkOrder(){
+  try(InputStream in=new ParcelFileDescriptor.AutoCloseInputStream(automation.executeShellCommand("dumpsys -t 2 window windows"))){
+   java.util.Set<Integer> covered=PhotoOrder.covered(new InputStreamReader(in,StandardCharsets.UTF_8));
+   if(!covered.isEmpty())runOnMainSync(()->host.bringToFront(covered));
+  }catch(Exception e){transition("Photo order check failed: "+e);}
  }
  void publish(String report){
   report="Report sequence: "+(++reportNumber)+"; captured elapsed ms: "+SystemClock.elapsedRealtime()+"\n"+report+"\nUnlock capture: "+UnlockTrace.status()+traceReport();
