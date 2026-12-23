@@ -115,6 +115,7 @@ class MainActivity:ComponentActivity(){
     var innerStartupEasing by remember{mutableStateOf(prefs.getBoolean("inner_startup_easing",true))}
     var antialiasStrength by remember{mutableFloatStateOf(RenderQuality.antialias(prefs.getFloat("antialias_strength",.35f)))}
     var blurStrength by remember{mutableFloatStateOf(RenderQuality.blur(prefs.getFloat("blur_strength",RenderQuality.DEFAULT_BLUR)))}
+    var bookOpening by remember{mutableStateOf(BookOpening.enabled(prefs))}
     var blurGlass by remember{mutableStateOf(RenderQuality.blurGlass(prefs))}
     var liquidGlass by remember{mutableFloatStateOf(RenderQuality.liquid(prefs.getFloat("liquid_glass",RenderQuality.DEFAULT_LIQUID)))}
     var closedThreshold by remember{mutableFloatStateOf(FoldThreshold.sanitizeClosed(prefs.getFloat("closed_threshold",2f)))}
@@ -202,6 +203,8 @@ class MainActivity:ComponentActivity(){
        StatusCheck(stringResource(R.string.check_device),deviceOk,if(missing.isNotEmpty())stringResource(R.string.check_device_permissions) else LiveAngles.status.lineSequence().first())
       }else Text("Off · your phone uses its normal display behavior",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
      }
+     Text(stringResource(R.string.ui_your_motion),Modifier.padding(top=6.dp),style=MaterialTheme.typography.titleLarge)
+     FoldMotionPicker(bookOpening){bookOpening=it;booleanSetting(BookOpening.KEY,it)}
      Text(stringResource(R.string.ui_your_glass),Modifier.padding(top=6.dp),style=MaterialTheme.typography.titleLarge)
      GlassStylePicker(listOf(stringResource(R.string.ui_glass_clear),stringResource(R.string.ui_glass_blur),stringResource(R.string.ui_glass_liquid)),glassStyle()){chooseStyle(it)}
      // Shown only while something Fold Live needs is missing (first launch goes through SetupActivity).

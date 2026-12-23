@@ -438,7 +438,28 @@ public class LayerHost extends Binder {
         }
     }
 
+    boolean bookDark;
+
+    /** The secondary panel shows this window alone for ~50 ms when it wakes, before the fold scene covers it: with the
+     * book animation that flat, bright photo looked like a frame without animation. Black there is just a panel still off.
+     * It must stay black all the time: Android does not redraw a window while its panel is off. */
+    boolean dark(int display) {
+        return display == 1 && this.bookDark;
+    }
+
+    void refreshBookDark() {
+        boolean next = org.fold.live.BookOpening.active(this.context);
+        if (next == this.bookDark) {
+            return;
+        }
+        this.bookDark = next;
+        for (Panel panel : this.panels.values()) {
+            panel.view.invalidate();
+        }
+    }
+
     void refresh() {
+        refreshBookDark();
         DisplayManager dm;
         Display[] displayArr;
         int i;
@@ -609,6 +630,10 @@ public class LayerHost extends Binder {
         @Override // android.view.View
         protected void onDraw(Canvas c) {
             super.onDraw(c);
+            if (LayerHost.this.dark(this.val$id)) {
+                c.drawColor(android.graphics.Color.BLACK);
+                return;
+            }
             PanelPhotos.Photo selected = LayerHost.this.album == null ? null : LayerHost.this.album.forDisplay(getDisplay(), getWidth(), getHeight());
             Bitmap b = selected == null ? LayerHost.this.bitmap : selected.bitmap;
             if (b == null || b.isRecycled()) {

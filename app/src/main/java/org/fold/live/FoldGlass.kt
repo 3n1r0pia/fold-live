@@ -17,7 +17,11 @@ internal object FoldGlassShader {
  uniform shader mip1; uniform shader mip2; uniform shader mip3; uniform shader mip4; uniform shader mip5; uniform shader mip6; uniform shader mip7; uniform shader mip8; uniform shader mip9;
  uniform float lightBlur;
  uniform float aaStrength;
+ uniform float2 texSize;
+ uniform float2 bookFlip; // (1,0) or (0,1) while the second page of the book animation is drawn: its picture is read mirrored
+ uniform float bookPage; // 0 = standard animation, 1 = first page, 2 = second page (mirrored)
  half3 sampleLevel(float2 p,float lod){
+  p=mix(p,texSize-p,bookFlip);
   // A bounded trilinear prefilter reuses existing mip levels, including at zero blur.
   lod=max(lod,aaStrength);
   if(lod<1.0)return mix(content.eval(p).rgb,mip1.eval(p).rgb,half(lod));
@@ -31,7 +35,6 @@ internal object FoldGlassShader {
   if(lod<8.0)return mix(mip7.eval(p).rgb,mip8.eval(p).rgb,half(lod-7.0));
   return mix(mip8.eval(p).rgb,mip9.eval(p).rgb,half(clamp(lod-8.0,0.0,1.0)));
  }
- uniform float2 texSize;
  uniform float2 origin;
  uniform float2 extent;
  uniform float2 sampleScale;
@@ -384,6 +387,19 @@ uniform float winRadius;  // corner radius of the moving window in pixels (from 
    float shadeX=motionL*pow(clamp(shadeEdge,0.0,1.0),1.3)*intensity;
    darkening=0.93*(1.0-exp(-3.6*shadeX));
   }
+  if(bookPage>0.5){
+   // Book: the shade starts near the hinge and deepens towards the free edge, but never hides the picture (max 88%).
+   float shadeB=motionL*pow(clamp(shadeEdge,0.0,1.0),1.3)*intensity;
+   darkening=0.88*(1.0-exp(-5.0*shadeB));
+   // Soft shadow in the fold between the pages, and light from one side: the second page is a little darker.
+   float depthB=motionL*clamp(intensity*2.0,0.0,1.5);
+   float spine=0.5*depthB*exp(-shadeEdge*9.0);
+   float side=bookPage>1.5?0.14*depthB:0.0;
+   darkening=min(0.88,1.0-(1.0-darkening)*(1.0-min(spine,0.75))*(1.0-side));
+   // The curved part of the page catches some light.
+   float curveB=(shadeEdge-0.3)*5.5;
+   color=min(color*half(1.0+0.16*depthB*exp(-curveB*curveB)),half3(1.0));
+  }
   color*=half(1.0-darkening);
   // Liquid Glass lights added below (veil, rim light, mirrored colours) are dimmed by the same depth shading,
   // so the dark gradient also reaches the outer border instead of a bright cyan band.
@@ -639,11 +655,14 @@ internal class FrostSurface(context:Context,private val preview:Boolean=false,pr
   openThreshold=context.getSharedPreferences("standalone",0).getFloat("open_threshold",172f)
   selectMotionResolution(angle)
   requestDraw()}
+ private var book=false
  // Same shader/uniform/settings code as normal Windowed Glass. Only its texture is retained.
  fun configureStandardSnapshot(next:GlassFrame,raw:Float,visual:Float,inner:Boolean,rotation:Int){
   check(standardAnimation)
   val prefs=context.getSharedPreferences("standalone",0)
-  configure(next,FoldShadeCurve.presentationProgress(visual,raw,inner,prefs.getFloat("open_threshold",172f)),
+  book=inner&&BookOpening.enabled(prefs)
+  val open=prefs.getFloat("open_threshold",172f)
+  configure(next,if(book)BookOpening.progress(visual,raw,open) else FoldShadeCurve.presentationProgress(visual,raw,inner,open),
    prefs.getFloat("intensity",RenderQuality.DEFAULT_GLASS),inner,rotation,true,visual,false)
   targetAngle=raw
  }
@@ -697,7 +716,7 @@ internal class FrostSurface(context:Context,private val preview:Boolean=false,pr
   val fit=projection?:LiveMirrorLayout.contain(bitmap.width,bitmap.height,width,height)
   canvas.drawColor(Color.BLACK);val saved=canvas.save();canvas.clipRect(fit[1],fit[2],fit[1]+backdrop.bitmap.width*fit[0],fit[2]+backdrop.bitmap.height*fit[0]);embeddedDrawSucceeded=false
   try{
-   val visibility=if(standardAnimation&&inner&&style==FoldFrameStyle.STANDARD)InnerPanelFade.visibility(hingeAngle) else 1f
+   val visibility=if(standardAnimation&&inner&&!book&&style==FoldFrameStyle.STANDARD)InnerPanelFade.visibility(hingeAngle) else 1f
    val region=if(visibility<1f)InnerPanelFade.bounds(width,height,rotation) else null
    // The fully black region is clipped BEFORE backdrop and shader rendering.
    // No texture samples or blur work are submitted for that half of the panel.
@@ -854,7 +873,11 @@ internal class FrostSurface(context:Context,private val preview:Boolean=false,pr
      shader.setFloatUniform("fillCoverHinge",if(fillCoverHinge)1f else 0f)
      shader.setFloatUniform("appPreview",if(appPreview)1f else 0f)
      shader.setFloatUniform("reflectedCover",if(reflectedCover)1f else 0f)
-     shader.setFloatUniform("seamOffset",RenderQuality.seam(quality.getFloat("seam_offset",.07f)))
+     val pages=book&&!fallback
+     shader.setFloatUniform("bookFlip",0f,0f);shader.setFloatUniform("bookPage",if(pages)1f else 0f)
+     if(pages)shader.setFloatUniform("verticalCompression",BookOpening.perspective(verticalCompression))
+     // The two pages meet exactly on the hinge, so there is no still half to blend into.
+     shader.setFloatUniform("seamOffset",if(pages)0f else RenderQuality.seam(quality.getFloat("seam_offset",.07f)))
      shader.setFloatUniform("opaqueContent",if(opaqueContent)1f else 0f)
      shader.setFloatUniform("texSize",f.bitmap.width.toFloat(),f.bitmap.height.toFloat())
      shader.setFloatUniform("origin",if(fallback)width-ew else 0f,if(fallback)(height-eh)/2f else 0f)
@@ -870,7 +893,28 @@ internal class FrostSurface(context:Context,private val preview:Boolean=false,pr
      shader.setFloatUniform("inner",if(inner)1f else 0f);shader.setFloatUniform("fallback",if(fallback)1f else 0f)
      shader.setFloatUniform("horizontal",if(rotation==Surface.ROTATION_90||rotation==Surface.ROTATION_270)1f else 0f)
      shader.setFloatUniform("reverse",if(rotation==Surface.ROTATION_90||rotation==Surface.ROTATION_180)1f else 0f)
-     paint.shader=shader;drawGlass(canvas,if(appPreview)0 else aaMode,RenderQuality.antialias(quality.getFloat("antialias_strength",.35f)))
+     paint.shader=shader
+     if(pages){
+      val page=InnerPanelFade.bounds(width,height,rotation)
+      val horizontalHinge=rotation==Surface.ROTATION_90||rotation==Surface.ROTATION_270
+      val first=canvas.save();canvas.clipRect(page[0],page[1],page[2],page[3])
+      drawGlass(canvas,aaMode,0f);canvas.restoreToCount(first)
+      // The second page is the same drawing mirrored around the hinge; its picture and tilt are mirrored back.
+      val scaleX=if(projected)width/ew else 1f;val scaleY=if(projected)height/eh else 1f
+      val offsetX=if(fit!=null)-fit[1]/ew else 0f;val offsetY=if(fit!=null)-fit[2]/eh else 0f
+      if(horizontalHinge){
+       shader.setFloatUniform("bookFlip",0f,1f);shader.setFloatUniform("motionOffset",motionOffset[0],-motionOffset[1])
+       shader.setFloatUniform("sampleOffset",offsetX,BookOpening.mirroredOffset(scaleY,offsetY))
+      }else{
+       shader.setFloatUniform("bookFlip",1f,0f);shader.setFloatUniform("motionOffset",-motionOffset[0],motionOffset[1])
+       shader.setFloatUniform("sampleOffset",BookOpening.mirroredOffset(scaleX,offsetX),offsetY)
+      }
+      shader.setFloatUniform("bookPage",2f);paint.shader=shader
+      val second=canvas.save()
+      canvas.scale(if(horizontalHinge)1f else -1f,if(horizontalHinge)-1f else 1f,width/2f,height/2f)
+      canvas.clipRect(page[0],page[1],page[2],page[3])
+      drawGlass(canvas,aaMode,0f);canvas.restoreToCount(second)
+     }else drawGlass(canvas,if(appPreview)0 else aaMode,RenderQuality.antialias(quality.getFloat("antialias_strength",.35f)))
      if(regionalCompositor)applyRegionalBlur=true
      if(bridge!=null){
       bridgeDraw=true

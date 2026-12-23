@@ -257,7 +257,7 @@ public final class LiveB8Controller {
   if(!resume)power=new LiveB8Power();
   completionPower=power;
   pauseReturnAt=pauseFadeAt=nativeSwitchAt=0;pauseCanceled=false;softwareNativeHold=false;brightnessBlocked=false;
-  active=true;primaryRequestedThisSession=false;endpointObservedAt=0;homeCoverageLogged=false;endpointSwapUntil=0;endpointSwapRequested=endpointSwapDone=false;closeHoldUntil=0;holdLogged=0;recoveryEndpointSeen=false;unreadySince=-1;brightnessWaitSince=-1;createFolder();current=power.primary();
+  active=true;primaryRequestedThisSession=false;endpointObservedAt=0;homeCoverageLogged=false;endpointSwapUntil=0;endpointSwapRequested=endpointSwapDone=false;closeHoldUntil=0;holdLogged=0;coverRevealAt=0;recoveryEndpointSeen=false;unreadySince=-1;brightnessWaitSince=-1;createFolder();current=power.primary();
   float angle=input.angle;
   int initialTarget=resume && angle!=pausedAngle ? (angle>pausedAngle ? 1 : 2) : 3-current;
   motionLeg.start(initialTarget,angle);
@@ -333,6 +333,26 @@ public final class LiveB8Controller {
   if (!direct || LiveB8Policy.endpoint(i.angle,i.open))
    return LiveB8Policy.target(i.angle,current,i.handoff,i.open);
   return motionLeg.observe(i.angle);
+ }
+ private long coverRevealAt;
+ /** Phone completely closed (book animation only): dissolves the black over the cover, one step per screen frame instead of one
+  * per 25 ms tick. True when the phone was reopened meanwhile: the caller must not release the scene on this tick. */
+ private boolean revealCover(Input i){
+  if(!Engine2Flag.book||!direct||scene==null||i.angle>0||coverRevealAt>0)return false;
+  coverRevealAt=SystemClock.elapsedRealtime();log("BOOK_COVER_REVEAL closed; dissolving to the real screen");
+  for(long age=0;age<LiveB8Policy.BOOK_REVEAL;age=SystemClock.elapsedRealtime()-coverRevealAt){
+   if(closing||input.angle>0)return true;
+   scene.opacity(LiveB8Policy.coverBlack(age));SystemClock.sleep(8);
+  }
+  scene.opacity(0f);
+  return false;
+ }
+ /** The panel to switch to now. The book animation keeps the current one a little longer while closing. */
+ private long presentedAt;
+ private int nextPrimary(Input i){
+  int next=wanted(i);
+  return direct&&(LiveB8Policy.waitForPages(Engine2Flag.book,current,next,i.angle,i.open)
+    ||LiveB8Policy.waitForCover(Engine2Flag.book,current,next,i.angle,SystemClock.elapsedRealtime()-presentedAt))?current:next;
  }
  private boolean outgoingReady(SceneAck ack,long now) {
   String outgoing=current==1 ? inner : cover;
@@ -630,6 +650,8 @@ public final class LiveB8Controller {
    }
    if(pauseReturnAt>0&&phase!=10&&LiveB8Policy.endpoint(i.angle,i.open)){log("PAUSE_ENDPOINT_RELEASE");cleanup();return;}
    if(endpointObservedAt==0&&LiveB8Policy.endpoint(i.angle,i.open)){endpointObservedAt=now;log("ENDPOINT_OBSERVED angle="+i.angle+"; software callback time");}
+   /* Reopened while the cover was lighting up: cover the screens again. */
+   if(coverRevealAt>0&&i.angle>0&&phase!=10&&scene!=null){coverRevealAt=0;scene.opacity(1f);}
    if(swapAtOpenEndpoint(now,i))return;
    boolean keepHome=nativeManaged()&&LiveB8Policy.endpoint(i.angle,i.open)&&keepHomeCoverage(now,i);
    /* At CLOSED Android cancels the concurrent request by itself within about 100 ms; phase 10 follows. */
@@ -643,6 +665,7 @@ public final class LiveB8Controller {
      if(innerOn&&now<closeHoldUntil){if(holdLogged==0){holdLogged=now;log("ENGINE2 CLOSE_HOLD inner panel still ON; keeping last frame");}return;}
      if(holdLogged>0){log("ENGINE2 CLOSE_HOLD_END heldMs="+(now-holdLogged)+" innerOn="+innerOn);holdLogged=0;}
     }
+    if(revealCover(i))return;
     // User-requested Home fail-open: never wait for screenshots, drawing,
     // brightness, or a second native-readiness cycle at the endpoint.
     // Revoke the session before cleanup so late capture deliveries cannot attach.
@@ -699,6 +722,7 @@ public final class LiveB8Controller {
        if(scene!=null)scene.opacity(1f-HingePausePolicy.fraction(pauseFadeAt,now,HingePausePolicy.FADE_MS));
        if(now-pauseFadeAt<HingePausePolicy.FADE_MS)return;
       }
+      if(revealCover(i))return;
       // Fast reversal can leave the endpoint before recovery finishes. Only a
       // verified recovery may reuse that observation to admit the next leg.
       failed=!recoveryEndpointSeen;
@@ -727,9 +751,9 @@ public final class LiveB8Controller {
     phase=7;deadline=now+6000;log("PRESENTATION_PREPARE task="+sceneTask+" source="+sceneSource+"; waiting for both committed app composites");return;}
    if(phase==7){
     if(!(direct ? outgoingReady(sceneAck,now) : presentationReady(now))){if(LiveB8Policy.endpoint(i.angle,i.open)){log("PREPARATION_INCOMPLETE_AT_ENDPOINT; releasing to native display policy");cleanup();}return;}
-    phase=2;log("PRESENTATION_READY both panels; elapsedMs="+(now-started)+"; brightness independent; task has not moved");
+    presentedAt=SystemClock.elapsedRealtime();phase=2;log("PRESENTATION_READY both panels; elapsedMs="+(now-started)+"; brightness independent; task has not moved");
     if (!LiveB8Policy.endpoint(i.angle,i.open)) {
-     int next=direct ? wanted(i) : 3-current;
+     int next=direct ? nextPrimary(i) : 3-current;
      if (next!=current) startTransfer(next,false);
     }
     return;
@@ -770,7 +794,7 @@ public final class LiveB8Controller {
      return;
     }
     unreadySince=-1;
-    int wanted=wanted(i);
+    int wanted=nextPrimary(i);
     if(LiveB8Policy.endpoint(i.angle,i.open)){
      int base=power.state(true),nativePanel=base==3?1:base==0?2:0;
      if(sceneRevision==0&&nativePanel==current&&wanted==current&&sceneSource.equals(LiveB8Power.physical(power.info(0)))){log("SOURCE_ENDPOINT_RELEASE; no task move or primary remap; no shield required");cleanup();return;}
@@ -834,7 +858,8 @@ public final class LiveB8Controller {
    }
    if(phase==6&&(shield==null||shield.isClosed())){
     if(shield!=null){lastResources=shield.resources();log("SHIELD_REMOVED "+lastResources);}current=target;shield=null;if(!nativeManaged())task=null;capturePauseRequested=false;
-    if(nativeReturn){log("NATIVE_COMPLETE primary="+current);releaseVerifiedScene();cleanup();}
+    if(nativeReturn&&revealCover(input)){/* The real screen is ready below; finish on a later tick. */}
+    else if(nativeReturn){log("NATIVE_COMPLETE primary="+current);releaseVerifiedScene();cleanup();}
     else{phase=2;log("HANDOFF_COMPLETE primary="+current+"; outgoing presentation retained until endpoint");}
    }
   }

@@ -592,7 +592,7 @@ internal object B8Presentation {
       wasMoving=animate&&B8RenderPolicy.needsAnimation(visual,raw)
       canvas.scale(canvas.width.toFloat()/w,canvas.height.toFloat()/h)
       drawScene(canvas,held,identity,w,h,d.rotation,raw){target,image,style->
-       if(!animate)drawScreenshotBackdrop(target,image,w,h,image.physicalId!=identity)
+       if(!animate||!inner&&BookOpening.enabled(prefs))drawScreenshotBackdrop(target,image,w,h,image.physicalId!=identity)
        else {
         val pose=pausePose(visual,inner)
         val effect=effects()
@@ -691,6 +691,7 @@ internal object B8Presentation {
   private var frames=0;private var gap=0L;private var delay=0L;private var starvedAt=0L
   private var nativeFrames=0;private var firstNativeAt=0L;private var maxAngleLag=0f
   private var error="awaiting first presented frame"
+  private val coverFade=BookCoverFade()
   override val panelId:Int get()=(0..1).firstOrNull{PanelIdentity.identity(dm.getDisplay(it))==physical}?:-1
   override var committedAt=0L;private set
   override var committedPhysical="";private set
@@ -713,7 +714,7 @@ internal object B8Presentation {
    if(closed||nativeReadinessOnly&&pauseReturnAt==0L)return
    if(pipeline.pending()&&dm.getDisplay(panelId)?.state==Display.STATE_ON&&pipeline.oldestAge(SystemClock.elapsedRealtime())>750){blocked=token;clear("independent scene presentation timeout");return}
    val raw=LiveAngles.currentAngle();val now=SystemClock.elapsedRealtime()
-   if(raw!=angle||!validCommit(now)||primaryCheck>0&&now-committedAt>=150&&panelId==0||previewAnimating(physical)||pauseAnimating())schedule()
+   if(raw!=angle||!validCommit(now)||primaryCheck>0&&now-committedAt>=150&&panelId==0||previewAnimating(physical)||pauseAnimating()||coverFade.animating())schedule()
   }
   private fun geometryMatches():Boolean{
    val d=dm.getDisplay(panelId)?:return false
@@ -757,8 +758,8 @@ internal object B8Presentation {
     geometryWait("same-panel image has different geometry");return
    }
    val animate=animationStart(physical).forFrame(raw)
-   if(!visual.isFinite()||!animate)visual=raw
    val inner=minOf(width,height).toFloat()/maxOf(width,height)>.7f
+   if(!visual.isFinite()||!animate)visual=if(animate&&submittedFrames==0)BookOpening.firstPose(BookOpening.enabled(prefs),inner,physical==source,raw,sessionOpenAngle) else raw
    visual=FrameSmoothing.start(visual,raw,inner,true,prefs.getBoolean("startup_easing",true))
    val stepMs=if(drawnAt==0L)8.33f else FrameSmoothing.frameIntervalMs(drawnVsyncNanos,vsyncNanos,producer.preferredFrameRate)
      val predictMode=prefs.getInt("motion_predict_mode",1)
@@ -769,11 +770,12 @@ internal object B8Presentation {
    val pose=returnFrame.pose
    val epoch=geometryEpoch;val serial=pipeline.begin(now);val motionRevision=motion.revision();drawnAt=now;drawnVsyncNanos=vsyncNanos;angle=raw
    fun needsNextFrame()=frame!==(heldPanels[physical]?:original)||
-    animate&&(B8RenderPolicy.needsAnimation(pose,LiveAngles.currentAngle())||motion.changedSince(motionRevision))||previewAnimating(physical)||pauseAnimating()
+    animate&&(B8RenderPolicy.needsAnimation(pose,LiveAngles.currentAngle())||motion.changedSince(motionRevision))||previewAnimating(physical)||pauseAnimating()||coverFade.animating()
+   val coverBlack=if(animate&&!inner&&BookOpening.enabled(prefs))coverFade.opacity(physical==source,pauseReturnAt>0,now) else 0f
    val accepted=producer.draw({canvas->
     canvas.scale(producer.width.toFloat()/width,producer.height.toFloat()/height)
     drawScene(canvas,frame,physical,width,height,rotation,raw){target,image,style->
-     if(!animate)drawScreenshotBackdrop(target,image,width,height,image.physicalId!=physical)
+     if(!animate||!inner&&BookOpening.enabled(prefs))drawScreenshotBackdrop(target,image,width,height,image.physicalId!=physical)
      else{
       val effect=effects()
       effect.configureStandardSnapshot(image,if(pauseReturnAt>0)pose else raw,pose,inner,rotation)
@@ -782,6 +784,7 @@ internal object B8Presentation {
       check(effect.drawComposite(target,image,style,fillCoverHinge=incomingCover)){"Embedded glass draw failed"}
      }
     }
+    if(coverBlack>0f)canvas.drawColor(android.graphics.Color.argb((coverBlack*255f+.5f).toInt(),0,0,0))
    },{
     if(!closed&&session==token){
      frameRate.completed(SystemClock.elapsedRealtime())

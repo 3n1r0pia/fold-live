@@ -32,6 +32,22 @@ final class LiveB8Policy {
    return target;
   }
  }
+ /** Book animation: on closing, Android switches the panel light off for a moment at the swap. Wait until the pages are nearly shut. */
+ static final float BOOK_CLOSING=75f;
+ static boolean waitForPages(boolean book,int current,int wanted,float angle,float open){
+  return book&&current==1&&wanted==2&&!endpoint(angle,open)&&angle>BOOK_CLOSING;
+ }
+ /** Book animation: on opening, the cover first dissolves to black; the swap would freeze it half way. A fast opening does not wait. */
+ static final long BOOK_COVER_FADE=200;static final float BOOK_OPENING=80f;
+ static boolean waitForCover(boolean book,int current,int wanted,float angle,long sinceReady){
+  return book&&current==2&&wanted==1&&angle<BOOK_OPENING&&sinceReady>=0&&sinceReady<BOOK_COVER_FADE;
+ }
+ /** Book animation, phone completely closed: the black over the cover dissolves and uncovers the real screen. 1 = still black, 0 = done. */
+ static final long BOOK_REVEAL=180;
+ static float coverBlack(long sinceReveal){
+  float t=Math.max(0f,Math.min(1f,sinceReveal/(float)BOOK_REVEAL));
+  return 1f-t*t*(3f-2f*t);
+ }
  static boolean endpoint(float angle,float open){return angle<=0||angle>=open;}
  static boolean nativePanelMatches(float angle,float open,String physical,String inner,String cover){
   return angle<=0?cover.equals(physical):angle>=open?inner.equals(physical):true;
