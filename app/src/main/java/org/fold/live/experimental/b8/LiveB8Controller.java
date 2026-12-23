@@ -722,7 +722,7 @@ public final class LiveB8Controller {
    }
    if(phase==1){if(!power.ready())return;identities();
     if(!sceneSource.equals(current==1?inner:cover))throw new IllegalStateException("Source changed during preparation");
-    if(direct)scene=new LiveB8Scene(dir,power);
+    if(direct)scene=new LiveB8Scene(dir,power,this::log);
     if(brightness==null)prepareBrightness();else brightness.allowRefresh();
     phase=7;deadline=now+6000;log("PRESENTATION_PREPARE task="+sceneTask+" source="+sceneSource+"; waiting for both committed app composites");return;}
    if(phase==7){
