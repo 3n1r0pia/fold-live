@@ -18,7 +18,10 @@ object WhatsNew{
  private const val KEY="whats_new_seen"
  /** Short summary of the current version. Edit this list for every release. */
  val changes=listOf(
-  "Fixed: the Samsung wallpaper could show instead of your Folio wallpaper in Recents and other in-between screens."
+  "New animation: Book. Both halves of the inner screen open together from the hinge, like a book. Choose Classic or Book on the Home tab, above the glass styles.",
+  "With Book, the cover screen fades out when you open the phone and lights up again when it is fully closed.",
+  "The animation follows the hinge more precisely, and the first folds inside an app no longer get stuck.",
+  "Fixed: the picture could appear mirrored for a moment while opening."
  )
  const val DONATE_NOTE="If you enjoy Fold Live, please consider making a small donation."
 

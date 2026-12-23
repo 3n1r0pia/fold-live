@@ -1,6 +1,6 @@
 ![Fold Live](docs/banner.png)
 
-# Fold Live 1.2.5 · Folio edition
+# Fold Live 1.3.0 · Folio edition
 
 > **Fold Live is designed to work only with [Folio](https://github.com/3n1r0pia/folio/releases/latest).**
 > Folio must be installed and set as your default Home app. Download it from the [Folio releases page](https://github.com/3n1r0pia/folio/releases/latest).
@@ -12,6 +12,7 @@ A glass folding animation that plays on both screens while you open and close yo
 ## Features
 
 **Animation**
+- Two animations, chosen from the Home tab: **Classic** (one half of the inner screen folds) and **Book** (both halves open together from the hinge, like a book, while the cover screen fades out).
 - Three glass styles, chosen from the Home tab: **Clear**, **Blur** and **Liquid**.
 - **Liquid Glass:** refracting edge, bright glass rim and slight colour dispersion; width and intensity sliders. Its corner roundness grows with its width.
 - **Blur Glass:** frosted blur with an amount slider; it spreads across the whole cover screen.
