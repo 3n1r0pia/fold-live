@@ -109,12 +109,32 @@ public final class LiveAngles {
    if(!android.provider.Settings.canDrawOverlays(context))throw new IllegalStateException("Allow display over other apps, then reconnect");
    running=true;current=this;last=0;count=0;action="org.fold.live.wallpaperprobe.READ_"+SystemClock.elapsedRealtime();
    ensureAnchors();
-   thread=new HandlerThread("fold-angle-ipc");thread.start();worker=new Handler(thread.getLooper());
+   thread=new HandlerThread("fold-angle-ipc");thread.start();worker=new Handler(thread.getLooper());if(BuildConfig.DEBUG)watchStalls(thread);
    args=new PrivilegedAccess.UserServiceArgs(new ComponentName(context,AngleReader.class)).daemon(false).processNameSuffix("fold_angles").version(BuildConfig.VERSION_CODE);
    status="Connecting to angle helper…";readerDiagnostics="Waiting for helper connection callback";
    binding=new HelperBinding(args,"Angle helper",connection,message->{status=message;readerDiagnostics=message;stop();});
    binding.start();
   }catch(Exception e){status=e.getMessage();stop();}
+ }
+ /** Test builds only: writes to logcat what the main and angle threads are doing when a poll is stuck for 150 ms. */
+ private void watchStalls(HandlerThread angles){
+  Thread watch=new Thread(()->{
+   long reported=0;int dumps=0;
+   while(running&&thread==angles){
+    try{Thread.sleep(50);}catch(InterruptedException e){return;}
+    long seen=lastPoll,age=SystemClock.elapsedRealtime()-seen;
+    if(seen!=reported){reported=seen;dumps=0;}
+    if(seen==0||age<150+dumps*300L||dumps>=8)continue;
+    dumps++;
+    StringBuilder text=new StringBuilder("POLL_STALL ageMs="+age+" angle="+angle);
+    for(Thread t:new Thread[]{main.getLooper().getThread(),angles}){
+     text.append("\n--").append(t.getName()).append(' ').append(t.getState());int n=0;
+     for(StackTraceElement e:t.getStackTrace()){if(n++>=22)break;text.append("\n ").append(e);}
+    }
+    android.util.Log.w("FoldStall",text.toString());
+   }
+  },"fold-stall-watch");
+  watch.setDaemon(true);watch.start();
  }
  private String key(Display d){return d.getDisplayId()+":"+d.getMode().getPhysicalWidth()+"x"+d.getMode().getPhysicalHeight();}
  private void ensureAnchors(){

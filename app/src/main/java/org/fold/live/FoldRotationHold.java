@@ -81,7 +81,7 @@ final class FoldRotationHold {
     Object info=backend.display();
     if(info!=null){String current=String.valueOf(info.getClass().getField("uniqueId").get(info));
      // Posture changes can reload a different auto-rotate preference. Reassert only when needed.
-     if(!mapping.equals(current)||now-lastApply>=100){
+     if(!mapping.equals(current)||now-lastApply>=(session>0&&pair==null?24:100)){
       if(!mapping.equals(current)){pair=null;heldRotation=backend.heldRotation(current,heldRotation);backend.enforce(current,heldRotation);}
       else {
        if(!(boolean)backend.frozen.invoke(backend.wm,0)||info.getClass().getField("rotation").getInt(info)!=heldRotation)backend.freeze.invoke(backend.wm,0,heldRotation,"Fold temporary fold hold");
@@ -220,14 +220,23 @@ final class FoldRotationHold {
   }
   boolean acquire()throws Exception{if(lock!=null)return true;try{lock=lease.getChannel().tryLock();}catch(java.nio.channels.OverlappingFileLockException busy){return false;}return lock!=null;}
   void recover()throws Exception{if(!journal.exists()||!acquire())return;try{if(journal.exists())restore();}finally{unlock();}}
+  private static <T> java.util.concurrent.Future<T> async(java.util.concurrent.Callable<T> read){
+   java.util.concurrent.FutureTask<T> task=new java.util.concurrent.FutureTask<>(read);
+   Thread t=new Thread(task,"fold-rotation-read");t.setDaemon(true);t.start();return task;
+  }
   void begin()throws Exception{
    if(!acquire())throw new IOException("Another orientation hold is active");
    if(journal.exists())throw new IOException("Prior rotation restoration pending");
    tailUntil=0;ownedJournal=null;probe.cancel();probes=0;
    JSONObject j=new JSONObject();j.put("reconcileFixedOnRelease",reconcileFixed);
-   j.put("auto",nullable(get(Settings.System.class,"accelerometer_rotation")));
-   j.put("userRotation",nullable(get(Settings.System.class,"user_rotation")));
+   /* Each value costs a 25-35 ms shell command and the panel swap waits for all of them: read them together. */
+   java.util.concurrent.Future<String> auto=async(()->get(Settings.System.class,"accelerometer_rotation"));
+   java.util.concurrent.Future<String> userValue=async(()->get(Settings.System.class,"user_rotation"));
+   java.util.concurrent.Future<Integer> firstFixed=async(()->fixedMode(0));
+   java.util.concurrent.Future<Integer> secondFixed=info.invoke(dm,1)==null?null:async(()->fixedMode(1));
    String states=get(Settings.Secure.class,"device_state_rotation_lock");
+   j.put("auto",nullable(auto.get(5,TimeUnit.SECONDS)));
+   j.put("userRotation",nullable(userValue.get(5,TimeUnit.SECONDS)));
    java.util.Map<Integer,Integer> preferences=states==null||states.isEmpty()?java.util.Collections.emptyMap():RotationPreferences.parse(states);
    JSONObject routes=new JSONObject();
    Class<?> managerType=Class.forName("android.hardware.devicestate.DeviceStateManager");
@@ -246,7 +255,7 @@ final class FoldRotationHold {
    j.put("locked",frozen.invoke(wm,0));j.put("rotation",userRotation.invoke(wm,0));
    j.put("primaryPhysical",String.valueOf(primary.getClass().getField("uniqueId").get(primary)));
    j.put("holdRotation",primary.getClass().getField("rotation").getInt(primary));
-   j.getJSONObject("fixed").put(j.getString("primaryPhysical"),fixedMode(0));
+   j.getJSONObject("fixed").put(j.getString("primaryPhysical"),firstFixed.get(5,TimeUnit.SECONDS));
    // Capture the secondary panel before freezing the primary can change shared settings.
    Object secondary=info.invoke(dm,1);
    if(secondary!=null){
@@ -255,7 +264,7 @@ final class FoldRotationHold {
     saved.put("locked",frozen.invoke(wm,1));saved.put("rotation",userRotation.invoke(wm,1));
     saved.put("holdRotation",secondary.getClass().getField("rotation").getInt(secondary));
     j.put("secondary",saved);
-    j.getJSONObject("fixed").put(saved.getString("physical"),fixedMode(1));
+    j.getJSONObject("fixed").put(saved.getString("physical"),secondFixed==null?(Integer)fixedMode(1):secondFixed.get(5,TimeUnit.SECONDS));
    }
    // Fixed-mode shell queries are slow enough for D0/D1 to exchange physical panels.
    // Reject a mixed journal before any setting write, rather than restore another panel's policy.

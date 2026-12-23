@@ -168,6 +168,7 @@ class StandaloneService : AccessibilityService(), DisplayManager.DisplayListener
         if(!fresh && (active || sourceWasFresh)){hide();note("Effect paused — waiting for fresh angles; see handoff trace for display hold")}
         sourceWasFresh=fresh
         refreshSecondary()
+        B8PipelineWarmup.tick(this@StandaloneService,B8Presentation.ownsRendering())
         handler.postDelayed(this,250)
     }}
     private fun hide(){HandoffStartupTrace.event("HOST_HIDE","active=$active; fresh=${LiveAngles.fresh()}; allowed=${LiveAngles.effectAllowed}");view?.alpha=0f;active=false;handler.removeCallbacks(captureTask);captureQueued=false}

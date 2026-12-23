@@ -190,6 +190,7 @@ internal object B8Presentation {
     pending=false
     if(!requestedTasks.contentEquals(workspaceTasks)){discardUnpublished(frame);return@captureScene}
     if(frame==null||frame.physicalId!=source){if(homeScene)discardUnpublished(frame);status="B8 presentation waiting for exact outgoing app: $note";retryAt=SystemClock.elapsedRealtime()+(retryDelay?:100);return@captureScene}
+    if(BuildConfig.DEBUG)android.util.Log.i("FoldWarmup","capture color=${frame.bitmap.colorSpace?.name} config=${frame.bitmap.config} size=${frame.bitmap.width}x${frame.bitmap.height} home=$homeScene")
     original=frame;heldPanels[source]=frame;livePhysical=source;liveRevision=revision;liveMinStamp=frame.stamp
     if(homeScene)B8SharpMemory.remember(frame)
     panelShapes[source]=minOf(frame.width,frame.height) to maxOf(frame.width,frame.height)

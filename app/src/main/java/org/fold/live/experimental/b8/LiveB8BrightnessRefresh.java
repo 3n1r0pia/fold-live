@@ -7,9 +7,11 @@ import java.util.*;
 final class LiveB8BrightnessRefresh {
  interface Pause {void sleep(long ms)throws InterruptedException;}
  interface Watchdog {void start(File marker,int transaction)throws Exception;}
- private final File dir;private final Pause pause;private final Watchdog watchdog;private Object display;private Method setter;private final Map<Integer,File> pending=new HashMap<>();private volatile boolean stopped;private final Map<Integer,Long> identities=new HashMap<>();private final Map<Long,Long> clearedAt=new HashMap<>();private File journal;
- LiveB8BrightnessRefresh(File dir){this(dir,Thread::sleep,null);}
- LiveB8BrightnessRefresh(File dir,Pause pause,Watchdog watchdog){this.dir=dir;this.pause=pause;this.watchdog=watchdog;}
+ /** Observes the real hardware commands, so that each step lasts milliseconds instead of a fixed worst-case pause. */
+ interface Commands {boolean await(Collection<Long> panels,long since,long timeoutMs)throws Exception;}
+ private final Commands commands;private final File dir;private final Pause pause;private final Watchdog watchdog;private Object display;private Method setter;private final Map<Integer,File> pending=new HashMap<>();private volatile boolean stopped;private final Map<Integer,Long> identities=new HashMap<>();private final Map<Long,Long> clearedAt=new HashMap<>();private File journal;
+ LiveB8BrightnessRefresh(File dir,Commands commands){this(dir,Thread::sleep,null,commands);}
+ LiveB8BrightnessRefresh(File dir,Pause pause,Watchdog watchdog,Commands commands){this.commands=commands;this.dir=dir;this.pause=pause;this.watchdog=watchdog;}
  /** A lease lives a few seconds. Remove lease folders that earlier sessions left behind. */
  static void pruneStale(File root,long now){
   File[] old=root.listFiles(f->f.isDirectory()&&f.getName().startsWith("fold-power-lab-brightness-lease-")&&now-f.lastModified()>600_000L);
@@ -18,6 +20,11 @@ final class LiveB8BrightnessRefresh {
  }
  private void log(String s){try(FileWriter w=new FileWriter(new File(dir,"brightness-refresh.txt"),true)){w.write(SystemClock.elapsedRealtime()+" uptime="+SystemClock.uptimeMillis()+" "+s+"\n");}catch(IOException ignored){}}
  private long physical(int id)throws Exception{Object info=Class.forName("android.hardware.display.IDisplayManager").getMethod("getDisplayInfo",int.class).invoke(display,id);if(info==null)throw new IOException("Display missing");if(info.getClass().getField("state").getInt(info)!=2)throw new IOException("Panel is not ON during preparation");String uid=(String)info.getClass().getField("uniqueId").get(info);if(!uid.matches("local:[0-9]+"))throw new IOException("Unexpected physical identity");return Long.parseLong(uid.substring(6));}
+ private void settle(long since,long boundMs)throws Exception{
+  if(commands==null){pause.sleep(boundMs);return;}
+  long began=SystemClock.uptimeMillis();boolean seen=commands.await(identities.values(),since,boundMs);
+  log("COMMANDS_"+(seen?"SEEN":"NOT_SEEN")+" waitedMs="+(SystemClock.uptimeMillis()-began)+" boundMs="+boundMs);
+ }
  void refresh(Set<Long> missing)throws Exception{
   display=PowerExperiment.service("display","android.hardware.display.IDisplayManager");Class<?> api=Class.forName("android.hardware.display.IDisplayManager");setter=api.getMethod("setTemporaryBrightness",int.class,float.class);
   Field field=Class.forName("android.hardware.display.IDisplayManager$Stub").getDeclaredField("TRANSACTION_setTemporaryBrightness");field.setAccessible(true);int transaction=field.getInt(null);if(transaction<=0)throw new IOException("Invalid brightness transaction");
@@ -29,6 +36,7 @@ final class LiveB8BrightnessRefresh {
   for(int id=0;id<2;id++)identities.put(id,physical(id));
   if(identities.get(0).equals(identities.get(1))||missing.isEmpty()||!identities.values().containsAll(missing))throw new IOException("Unexpected refresh panel identities");
   final int id=0;final long identity=identities.get(id);
+  long probed;
   try{
    Object info=api.getMethod("getBrightnessInfo",int.class).invoke(display,id);if(info==null)throw new IOException("Missing brightness info");
    float original=info.getClass().getField("brightness").getFloat(info);
@@ -40,12 +48,12 @@ final class LiveB8BrightnessRefresh {
    synchronized(this){if(stopped)throw new IOException("Stopped before refresh");try(FileOutputStream f=new FileOutputStream(marker)){f.write((identity+"\n").getBytes("UTF-8"));f.getFD().sync();}pending.put(id,marker);}
    String script="sleep 6; if [ -f '"+marker.getAbsolutePath()+"' ]; then service call display "+transaction+" i32 "+id+" i32 2143289344; fi";
    if(watchdog!=null)watchdog.start(marker,transaction);else new ProcessBuilder("sh","-c",script).redirectErrorStream(true).redirectOutput(new File(dir,"brightness-refresh-watchdog-D"+id+".txt")).start();
-   synchronized(this){if(stopped)throw new IOException("Stopped before mutation");verifyPair();setter.invoke(display,id,probe);log("PRIMARY_PAIR_REFRESH missing="+missing+" primary="+identity+" affected="+identities.values()+" from="+original+" probe="+probe+"; saved brightness unchanged; watchdog6s");}
-   pause.sleep(180);
+   synchronized(this){if(stopped)throw new IOException("Stopped before mutation");verifyPair();probed=SystemClock.uptimeMillis();setter.invoke(display,id,probe);log("PRIMARY_PAIR_REFRESH missing="+missing+" primary="+identity+" affected="+identities.values()+" from="+original+" probe="+probe+"; saved brightness unchanged; watchdog6s");}
+   settle(probed,180);
    clear(id); // NaN returns control to existing brightness policy, including automatic brightness.
   }finally{clearAll();}
   synchronized(this){if(stopped||!pending.isEmpty())throw new IOException("Temporary brightness refresh stopped or cleanup pending");verifyPair();}
-  pause.sleep(250);
+  settle(clearedAt(identity),250);
   synchronized(this){if(stopped)throw new IOException("Stopped after refresh");verifyPair();}
  }
  private void verifyPair()throws Exception{for(int id=0;id<2;id++)if(physical(id)!=identities.get(id))throw new IOException("Mapping changed during primary brightness refresh");}

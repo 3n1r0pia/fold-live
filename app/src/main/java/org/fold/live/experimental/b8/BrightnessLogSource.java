@@ -97,6 +97,22 @@ final class BrightnessLogSource implements LiveB8Brightness.SampleReader, AutoCl
    }
   }
  }
+ /** Waits until every panel has received a hardware command issued at or after {@code since}; false when the time runs out. */
+ boolean awaitCommands(Collection<Long> panels,long since,long timeoutMs)throws Exception {
+  long deadline=System.nanoTime()+TimeUnit.MILLISECONDS.toNanos(timeoutMs);
+  synchronized(lock){
+   while(true){
+    if(closed)throw new IOException("Brightness observation canceled");
+    if(failure!=null)throw failure;
+    if(active==null)return false;
+    boolean all=drain(active);
+    for(long panel:panels){BrightnessSamples.Sample sample=latest.get(panel);if(sample==null||sample.ms<since)all=false;}
+    if(all)return true;
+    long left=deadline-System.nanoTime();if(left<=0)return false;
+    TimeUnit.NANOSECONDS.timedWait(lock,Math.min(POLL_NS,left));
+   }
+  }
+ }
  public void close(){
   Process child;
   synchronized(lock){closed=true;child=active;lock.notifyAll();}

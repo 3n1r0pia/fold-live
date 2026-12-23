@@ -205,6 +205,11 @@ public final class LiveB8Controller {
  private boolean failed,primaryFocusRequested,brightnessObserved,presentationUnmasked,recoveryEndpointSeen,brightnessBlocked;private volatile boolean cleaning;
  private long endpointObservedAt;
  private long closeHoldUntil,holdLogged;
+ /** Android writes zero brightness 14-32 ms after a swap request, up to 68 ms inside a busy app (recorded on 2026-12-23). */
+ private static final long SWAP_BURST_MS=160;
+ /** Home and wallpaper need about 300 ms to redraw on the other panel after a swap. */
+ private static final long HOME_COVERAGE_MS=600;
+ private long endpointSwapUntil;private boolean endpointSwapRequested,endpointSwapDone;
  private long lastUnmaskWait;private String unmaskWait="";
  public interface RotationGate {boolean verified(long session,String primary,int first,String secondary,int second);}
  private final RotationGate rotationGate;
@@ -252,7 +257,7 @@ public final class LiveB8Controller {
   if(!resume)power=new LiveB8Power();
   completionPower=power;
   pauseReturnAt=pauseFadeAt=nativeSwitchAt=0;pauseCanceled=false;softwareNativeHold=false;brightnessBlocked=false;
-  active=true;primaryRequestedThisSession=false;endpointObservedAt=0;closeHoldUntil=0;holdLogged=0;recoveryEndpointSeen=false;unreadySince=-1;brightnessWaitSince=-1;createFolder();current=power.primary();
+  active=true;primaryRequestedThisSession=false;endpointObservedAt=0;homeCoverageLogged=false;endpointSwapUntil=0;endpointSwapRequested=endpointSwapDone=false;closeHoldUntil=0;holdLogged=0;recoveryEndpointSeen=false;unreadySince=-1;brightnessWaitSince=-1;createFolder();current=power.primary();
   float angle=input.angle;
   int initialTarget=resume && angle!=pausedAngle ? (angle>pausedAngle ? 1 : 2) : 3-current;
   motionLeg.start(initialTarget,angle);
@@ -262,9 +267,9 @@ public final class LiveB8Controller {
   task=new LiveB8Task(dir,pkg,rememberedWorkspace);selectSource(task);completionTask=task;rememberedWorkspace=task.isWorkspace()?task:null;sceneHome=task.isHome();sceneWorkspace=task.isWorkspace();sceneTasks=task.workspaceTasks();if(nativeManaged()&&!direct)throw new IllegalStateException("Native layout requires independent physical layers");sceneTask=task.taskId();sceneSource=LiveB8Power.physical(power.info(0));sceneRevision=0;sceneSession=started;
   log("SOURCE_PREPARE task="+sceneTask+" package="+pkg+" home="+sceneHome+" workspace="+Arrays.toString(sceneTasks)+"; exact capture overlaps secondary wake");
   power.request(current);power.on();renewed=SystemClock.elapsedRealtime();phase=1;deadline=renewed+6000;
-  if(direct&&!nativeManaged()){
+  if(direct){
    closeBrightness();brightness=new LiveB8Brightness(dir);preparedAt=SystemClock.elapsedRealtime();brightnessObserved=false;
-   brightness.prepareEarlyAsync();
+   brightness.prepareEarlyAsync(homeBrightnessPreparation());
    log("BRIGHTNESS_READ_STARTED; overlaps panel wake and source capture; refresh waits for both ON");
   }
   log("PREWARM primary="+current+"; hinge starts session; both ON requested");
@@ -393,6 +398,55 @@ public final class LiveB8Controller {
    log("ENDPOINT_RELEASE target="+target+"; native mapping will be verified");
   }
   capturePauseRequested=true;phase=8;
+ }
+ /**
+  * Fast folds reach the end while Home is still being redrawn on the new panel. Removing the last frame there showed the
+  * Samsung wallpaper. Keep it until Home is verified (phases 5 and 10 release it by themselves), 600 ms at most.
+  */
+ private boolean keepHomeCoverage(long now,Input i){
+  boolean keep=direct&&(phase==5||phase==10)&&endpointObservedAt>0&&now-endpointObservedAt<HOME_COVERAGE_MS&&thermal<3
+    &&presentationAlive(now)&&(phase==10||target==(i.angle<=0?2:1));
+  if(keep&&!homeCoverageLogged){homeCoverageLogged=true;log("HOME_COVERAGE_KEPT phase="+phase+"; Home still redrawing after the swap");}
+  return keep;
+ }
+ private boolean homeCoverageLogged;
+ /**
+  * A very fast opening reaches the end while the cover is still the primary panel. Giving control back to Android there
+  * makes it power BOTH panels off and then the inner one on: about 315 ms of black (recorded on 2026-12-23). With both
+  * panels already ON, asking for the inner one first takes about 35 ms and needs no power cycle. One attempt per
+  * session, 300 ms at most, under the existing coverage; on any doubt the normal release runs as before.
+  * True while the caller must wait.
+  */
+ private boolean swapAtOpenEndpoint(long now,Input i)throws Exception{
+  boolean inFlight=phase==5&&nativeManaged()&&!nativeReturn&&target==1;
+  if(!direct||endpointSwapDone||!inFlight&&phase!=1&&phase!=2&&phase!=7&&phase!=8&&phase!=9)return false;
+  if(endpointSwapUntil==0){
+   if(current!=2||phase==8&&nativeReturn||power.canceled||pauseRequested||thermal>=3||i.angle<i.open||power.state(true)!=3)return false;
+   endpointSwapUntil=now+300;endpointSwapRequested=inFlight;
+   log("OPEN_ENDPOINT_SWAP phase="+phase+"; inner panel first, native release after");
+  }
+  Object d=power.info(0);
+  boolean innerPrimary=d!=null&&LiveB8Power.number(d,"state")==2&&LiveB8Power.number(d,"committedState")==2&&power.primary()==1;
+  if(endpointSwapRequested&&innerPrimary||power.canceled||thermal>=3||now>=endpointSwapUntil){
+   endpointSwapDone=true;log("OPEN_ENDPOINT_SWAP_END innerPrimary="+innerPrimary+" elapsedMs="+(now-endpointSwapUntil+300));
+   /* Home releases itself just below. An app still preparing has nothing to verify, and a fold that moved away restarts clean. */
+   if(innerPrimary&&nativeManaged()&&(phase==2||phase==9)&&!power.canceled&&presentationAlive(now)
+       &&brightness!=null&&!brightness.preparing()&&LiveB8Policy.endpoint(i.angle,i.open)){
+    /* From here this is an ordinary handoff to the inner panel: phase 5 verifies it under the existing coverage. */
+    if(phase==2)sceneRevision++;
+    target=1;expected=inner;nativeReturn=false;primaryRequestedThisSession=true;primaryFocusRequested=false;capturePauseRequested=true;
+    presentationUnmasked=true;holdStarted=now;deadline=now+1800;phase=5;resetGeometry();
+   }
+   if(LiveB8Policy.endpoint(i.angle,i.open)&&(nativeManaged()||phase!=1))return false;
+   cleanup();return true;
+  }
+  if(!endpointSwapRequested&&power.ready()){
+   /* The brightness hold is optional here: without a valid sample the swap still beats a double power cycle. */
+   if(brightness!=null&&!brightness.preparing())try{brightness.begin("live-endpoint");}catch(Exception unavailable){log("OPEN_ENDPOINT_SWAP without brightness hold: "+unavailable);}
+   power.request(1);endpointSwapRequested=true;
+   if(brightness!=null)brightness.burst(SWAP_BURST_MS);
+  }
+  return true;
  }
  private void nativeFallback(String reason)throws Exception{
   long observed=SystemClock.elapsedRealtime();Input latest=input;
@@ -576,7 +630,11 @@ public final class LiveB8Controller {
    }
    if(pauseReturnAt>0&&phase!=10&&LiveB8Policy.endpoint(i.angle,i.open)){log("PAUSE_ENDPOINT_RELEASE");cleanup();return;}
    if(endpointObservedAt==0&&LiveB8Policy.endpoint(i.angle,i.open)){endpointObservedAt=now;log("ENDPOINT_OBSERVED angle="+i.angle+"; software callback time");}
-   if(nativeManaged()&&LiveB8Policy.endpoint(i.angle,i.open)){
+   if(swapAtOpenEndpoint(now,i))return;
+   boolean keepHome=nativeManaged()&&LiveB8Policy.endpoint(i.angle,i.open)&&keepHomeCoverage(now,i);
+   /* At CLOSED Android cancels the concurrent request by itself within about 100 ms; phase 10 follows. */
+   if(keepHome&&i.angle<=0&&phase==5&&!power.canceled)return;
+   if(!keepHome&&nativeManaged()&&LiveB8Policy.endpoint(i.angle,i.open)){
     /* Engine2: closing Home with the inner panel still ON. Android needs ~165 ms to power it OFF (Perfetto 2026-12-07);
      * removing the coverage at once showed a black flash there. Keep the last frame until the inner panel is OFF, max 250 ms. */
     if(Engine2Flag.closeHold&&sceneHome&&i.angle<=0){
@@ -810,6 +868,7 @@ public final class LiveB8Controller {
      lastOperation="power.request(primary)";
      log("PRIMARY_REQUEST_BEGIN target="+target+" task="+sceneTask+" current="+current+" outgoing="+ack.physical+" session="+sceneSession);
      power.request(target);
+     brightness.burst(SWAP_BURST_MS);
      primaryRequestedThisSession=true;
      deadline=SystemClock.elapsedRealtime()+LiveB8Policy.TRANSITION_MS;
      log("READINESS_HANDOFF target="+target+" outgoing="+ack.physical+" frameCommit="+ack.commitAt+" rotation=verified-pair brightness=accepted angle="+latest.angle);

@@ -27,7 +27,7 @@ final class LiveB8Brightness {
  private volatile boolean refreshAllowed=true;
  // Start only the read while the secondary panel wakes. Any temporary
  // brightness refresh still waits for the controller's both-ON observation.
- void prepareEarlyAsync(){refreshAllowed=false;prepareAsync();}
+ void prepareEarlyAsync(boolean home){homePreparation=home;refreshAllowed=false;prepareAsync();}
  void allowRefresh(){refreshAllowed=true;}
  void prepareAsync(){preparing=true;Thread t=new Thread(this::prepare,"fold-brightness-prepare");t.setDaemon(true);t.start();}
  void preparePassiveAsync(){passive=true;prepareAsync();}
@@ -39,7 +39,7 @@ final class LiveB8Brightness {
   preparing=true;
   try{
    if(stopped)return;
-   Map<Long,BrightnessSamples.Sample> samples=source.read("prepare",passive||homePreparation?400:2000);
+   Map<Long,BrightnessSamples.Sample> samples=source.read("prepare",passive?400:refreshAllowed?40:homePreparation?400:2000);
    long[] ids=(long[])Class.forName("android.view.SurfaceControl").getMethod("getPhysicalDisplayIds").invoke(null);
    if(ids.length!=2)throw new IOException("Expected two physical panels");
    Set<Long> missing=new HashSet<>();long now=SystemClock.uptimeMillis();
@@ -50,7 +50,7 @@ final class LiveB8Brightness {
     while(!refreshAllowed&&!stopped&&SystemClock.elapsedRealtime()<readyDeadline)pause.sleep(16);
     if(stopped||!refreshAllowed)throw new IOException("Brightness refresh canceled or panels not ready");
     log("PREPARE missing="+missing+"; requesting temporary brightness refresh before handoff");
-    synchronized(this){if(stopped)return;refresh=new LiveB8BrightnessRefresh(dir);}
+    synchronized(this){if(stopped)return;refresh=new LiveB8BrightnessRefresh(dir,logSource==null?null:logSource::awaitCommands);}
     refresh.refresh(missing);
     // The primary refresh may update its follower too. Even a previously
     // valid primary sample must now be replaced by its post-clear command.
@@ -95,6 +95,44 @@ final class LiveB8Brightness {
   public String toString(){return "accepted="+accepted+" rejected="+rejected+" firstRejectAt="+firstReject+
     " firstRecoveryAt="+firstRecovery+" lastAcceptedAt="+lastAccepted+" maxAcceptedGapMs="+maxGap;}
  }
+ /* What the burst needs from the last validated hold; set in begin(), before its first write. */
+ private volatile Method heldSetter;private volatile IBinder[] heldTokens;private volatile BrightnessSamples.Sample[] heldValues;
+ private final List<Thread> bursts=new ArrayList<>();private volatile long burstUntil;
+ /**
+  * At every panel swap Android commands brightness ZERO on both panels, 14-32 ms after the request (recorded on
+  * 2026-12-23: the panel driver really writes level 0). The 8 ms writer often restores it one frame late: a black
+  * flash. For this short window each panel gets its own back-to-back writer, so that the validated value is queued
+  * right behind the zero and replaces it before the next frame. Same values, no new brightness.
+  */
+ void burst(long ms){
+  final Method setter=heldSetter;final IBinder[] tokens=heldTokens;final BrightnessSamples.Sample[] values=heldValues;
+  synchronized(writeLock){
+   if(stopped||setter==null||tokens==null||values==null||worker==null||!worker.isAlive())return;
+   endBurst();
+   final long begun=SystemClock.elapsedRealtime(),until=begun+Math.min(ms,200);burstUntil=until;
+   for(int panel=0;panel<2;panel++){
+    final IBinder token=tokens[panel];final BrightnessSamples.Sample v=values[panel];
+    Thread t=new Thread(()->{
+     int writes=0;long gap=0,last=SystemClock.elapsedRealtimeNanos();
+     while(!stopped&&burstUntil==until&&SystemClock.elapsedRealtime()<until&&writes<1000){
+      try{setter.invoke(null,token,v.value,v.sdr,v.value,v.nits);}
+      catch(InvocationTargetException unavailable){/* A panel being remapped can reject a write; the next one follows. */}
+      catch(Exception e){break;}
+      long at=SystemClock.elapsedRealtimeNanos();gap=Math.max(gap,at-last);last=at;writes++;
+      /* Dense while the zero is expected, lighter for a late one. */java.util.concurrent.locks.LockSupport.parkNanos(SystemClock.elapsedRealtime()-begun<80?300_000L:1_000_000L);
+     }
+     log("BURST_END physical="+v.id+" writes="+writes+" maxGapUs="+gap/1000);
+    },"physical-brightness-burst");
+    t.setDaemon(true);t.setPriority(Thread.MAX_PRIORITY);bursts.add(t);t.start();
+   }
+  }
+ }
+ /** Waits for a write already in flight: none may land after the caller gives brightness back to Android. */
+ private void endBurst(){
+  burstUntil=0;
+  for(Thread t:bursts)try{t.join(100);}catch(InterruptedException e){Thread.currentThread().interrupt();}
+  bursts.clear();
+ }
  private String outgoingPhysical="";
  private volatile int outgoingIndex=-1;
  private static final int OUTGOING_WINDOW_MS=320;
@@ -137,6 +175,7 @@ final class LiveB8Brightness {
    if(phase.equals("live-handoff"))for(int i=0;i<2;i++)if(outgoingPhysical.equals("local:"+ids[i]))outgoingIndex=i;
   }
   write(setter,tokens,values,true,false);
+  heldSetter=setter;heldTokens=tokens;heldValues=values;
   holdStart=SystemClock.elapsedRealtime();holdUntil=holdStart+2000;
   worker=new Thread(()->{
    int rounds=1;
@@ -193,7 +232,7 @@ final class LiveB8Brightness {
    long now=SystemClock.elapsedRealtime();boolean known=false;
    if(heldIds!=null)for(long held:heldIds)if(held==id)known=true;
    if(stopped||!known||worker==null||!worker.isAlive()||now>=holdUntil)return false;
-   tailPhysical=id;holdUntil=Math.min(now+400,holdStart+4000);
+   endBurst();tailPhysical=id;holdUntil=Math.min(now+400,holdStart+4000);
   }
   log("COVER_TAIL physical="+id+" boundMs=400; existing writer only; inner writes stopped; no power-mode change");
   return true;
@@ -207,7 +246,7 @@ final class LiveB8Brightness {
  void close(){
   // A write that passed the stopped check must finish BEFORE teardown returns.
   // Otherwise a late positive command can land after Android's final power policy.
-  synchronized(writeLock){stopped=true;}
+  synchronized(writeLock){stopped=true;endBurst();}
   if(logSource!=null)logSource.close();
   LiveB8BrightnessRefresh r;synchronized(this){r=refresh;}
   if(r!=null)r.close();log("STOP_REQUESTED; no further brightness reassertions");

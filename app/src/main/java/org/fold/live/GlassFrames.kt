@@ -28,6 +28,28 @@ internal object GlassFrames {
   if(snapshots!=snapshotOnly){snapshotOnly=snapshots;epoch.invalidate();frame=null;main.removeCallbacks(tick);resetMeasurement();if(!snapshots&&clients>0)main.post(tick)}
   if(snapshotOnly)status="Fold Mode: continuous capture OFF; exact app snapshots only"
  screenshotMode=context.getSharedPreferences("standalone",0).getBoolean("dual",false)&&context.getSharedPreferences("standalone",0).getBoolean("screenshot_camera_startup",false);targetFps=RenderQuality.fps(context.getSharedPreferences("standalone",0).getInt("content_fps",120))}
+ private val stripPool=java.util.concurrent.ThreadPoolExecutor(3,3,10,java.util.concurrent.TimeUnit.SECONDS,java.util.concurrent.LinkedBlockingQueue<Runnable>()){job->
+  Thread({android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_DISPLAY);job.run()},"Fold-srgb").apply{isDaemon=true}
+ }.apply{allowCoreThreadTimeOut(true)}
+ /**
+  * Android delivers app captures in Display P3 (Home ones in sRGB). With P3 the glass shader must convert every texture read:
+  * the GPU then needs 3-4 s to compile it on first use, which froze the first folds inside an app (trace of 2026-12-23).
+  * The scene is sRGB anyway, so one conversion here gives the same colours and the small shader. Takes ownership of [source].
+  * Four strips in parallel: 14 ms on the Fold 8 instead of 41 ms.
+  */
+ fun srgb(source:Bitmap):Bitmap{
+  val space=source.colorSpace
+  if(space==null||space.isSrgb||source.config!=Bitmap.Config.ARGB_8888)return source
+  return try{
+   val out=Bitmap.createBitmap(source.width,source.height,Bitmap.Config.ARGB_8888)
+   fun strip(i:Int){
+    val rows=android.graphics.Rect(0,source.height*i/4,source.width,source.height*(i+1)/4)
+    if(!rows.isEmpty)android.graphics.Canvas(out).drawBitmap(source,rows,rows,android.graphics.Paint().apply{blendMode=android.graphics.BlendMode.SRC})
+   }
+   val others=(1..3).map{i->stripPool.submit{strip(i)}};strip(0);others.forEach{it.get()}
+   out.setHasAlpha(source.hasAlpha());source.recycle();out
+  }catch(e:Exception){RecoveryLog.add("Capture colour conversion skipped: ${e.javaClass.simpleName}");source}
+ }
  /** The nine halved blur levels for an image that did not come from a capture here (e.g. Folio's Home picture). */
  fun blurLevels(bitmap:Bitmap):List<Bitmap> =levels(bitmap)
  /* GPU-built mips were tried and measured slower on the Fold 8 (59 ms vs 21 ms: createBitmap(HARDWARE) runs on the app RenderThread, competing with the animation). */
@@ -110,7 +132,7 @@ internal object GlassFrames {
     remote.transact(1,p,r,0);r.readException();result=r.readBundle(Bitmap::class.java.classLoader);error=result?.getString("error")?:error
    }catch(e:Exception){error=e.message?:error}finally{p.recycle();r.recycle()}
    val response=result;val message=error
-   val capturedBitmap=response?.getParcelable("bitmap",Bitmap::class.java)
+   val capturedBitmap=response?.getParcelable("bitmap",Bitmap::class.java)?.let(::srgb)
    val captureDone=SystemClock.elapsedRealtime();val mipStarted=captureDone
    val pyramid=if(gen==epoch.current()&&response?.getBoolean("ok")==true&&capturedBitmap!=null)runCatching{levels(capturedBitmap,gen)}.getOrDefault(emptyList()) else emptyList()
    val mipMs=SystemClock.elapsedRealtime()-mipStarted;val deliveredAt=SystemClock.elapsedRealtime()
@@ -137,7 +159,7 @@ internal object GlassFrames {
    try{
     p.writeInterfaceToken(GlassCapture.TOKEN);p.writeInt(valid.size);valid.forEach{p.writeTypedObject(it,0)}
     LiveAngles.captureBinder().transact(3,p,r,0);r.readException();val result=r.readBundle(Bitmap::class.java.classLoader)
-    val bitmap=result?.getParcelable("bitmap",Bitmap::class.java)
+    val bitmap=result?.getParcelable("bitmap",Bitmap::class.java)?.let(::srgb)
     if(result?.getBoolean("ok")==true && bitmap!=null){val source=result.getString("physicalId")?:"unknown"
      val w=result.getInt("width");val h=result.getInt("height");val stamp=result.getLong("stamp")
      val tagged=if(labelled)bitmap.copy(Bitmap.Config.ARGB_8888,true).also{copy->
@@ -174,7 +196,7 @@ internal object GlassFrames {
     else if(includeWallpaper){p.writeInt(if(homeReference==null)0 else 1);homeReference?.let{p.writeInt(it.count);p.writeInt(it.visible);p.writeInt(it.solid)}}
     else {p.writeInt(if(expectOpaque)1 else 0);p.writeInt(appRasterPercent)}
     LiveAngles.captureBinder().transact(if(workspaceTasks!=null)11 else if(includeWallpaper)9 else 5,p,r,0);r.readException();val b=r.readBundle(Bitmap::class.java.classLoader)
-    val bitmap=b?.getParcelable("bitmap",Bitmap::class.java)
+    val bitmap=b?.getParcelable("bitmap",Bitmap::class.java)?.let(::srgb)
     if(b?.getBoolean("ok")==true&&bitmap!=null)frame=GlassFrame(bitmap,b.getInt("width"),b.getInt("height"),b.getLong("stamp"),levels=if(blurLevels)levels(bitmap) else emptyList(),physicalId=b.getString("physicalId")?:"",displayId=targetDisplay,rotation=b.getInt("rotation"),exclusions=b.getString("provenance")?:valid.joinToString(" | "),homeContent=b.getIntArray("homeContent")?.takeIf{it.size==3}?.let{HomeContentPolicy.Sample(it[0],it[1],it[2])},systemBars=b.getParcelableArrayList("systemBars",Bundle::class.java).orEmpty(),windowObservedAt=b.getLong("windowObservedAt",b.getLong("homeWindowObservedAt")),opaqueAppReference=b.getBoolean("opaqueAppReference"),blurRadiusScale=b.getFloat("blurRadiusScale",1f))
     note=(b?.getString("error")?:b?.getString("provenance")?:"Selected-app display capture complete")+"; bars="+(b?.getString("systemBarEvidence")?:"unmeasured")
    }catch(e:Exception){note=e.message?:note}finally{p.recycle();r.recycle()}

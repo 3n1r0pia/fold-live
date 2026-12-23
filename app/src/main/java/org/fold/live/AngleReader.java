@@ -17,6 +17,7 @@ public class AngleReader extends Binder {
  private final HingePausePolicy hingePause=new HingePausePolicy();
  private final DiagnosticCadence diagnostics=new DiagnosticCadence(500);
  private final ClosureDeviceState closureState=new ClosureDeviceState();
+ private final LiveEngineAngle liveEngine=new LiveEngineAngle();
  private long heartbeat=SystemClock.elapsedRealtime();
  private int logLines,matchingResponses,staleResponses;
  private int owner=-1,generation=0,count=0; private float angle=Float.NaN,min=180,max=0; private long last=0; private String state="Idle",raw=""; private java.lang.Process process; private final Set<Float> unique=new HashSet<>();
@@ -122,7 +123,7 @@ public class AngleReader extends Binder {
  };
  private synchronized void stop(){if(b8!=null)b8.close();closedHingeGate.reset();openHingeGate.reset();physicalHingeGate.reset();hingePause.reset();if(rotation!=null){rotation.close();rotation=null;}if(capture!=null){capture.close();capture=null;}generation++;if(process!=null){process.destroy();process=null;}state="Stopped";}
  private synchronized void start(String action){
-  stop();diagnostics.reset();logLines=matchingResponses=staleResponses=0;count=0;unique.clear();angle=Float.NaN;min=180;max=0;last=0;raw="";state="Starting log reader";final int gen=generation;
+  stop();diagnostics.reset();liveEngine.reset();logLines=matchingResponses=staleResponses=0;count=0;unique.clear();angle=Float.NaN;min=180;max=0;last=0;raw="";state="Starting log reader";final int gen=generation;
   Thread reader=new Thread(()->{
    java.lang.Process child=null;
    try{
@@ -135,6 +136,8 @@ public class AngleReader extends Binder {
       String[] fields=line.trim().split("\\s+",2);long age;
       try{age=System.currentTimeMillis()-(long)(Double.parseDouble(fields[0])*1000);}catch(Exception ex){staleResponses++;continue;}
       if(age < -100||age>1500){staleResponses++;continue;}
+      /* Two wallpaper engines answer; publish only the one that follows the hinge. */
+      if(!liveEngine.accept(value,AngleParser.visible(line),System.currentTimeMillis()-age))continue;
       angle=value;last=SystemClock.elapsedRealtime()-Math.max(0,age);count++;unique.add(value);min=Math.min(min,value);max=Math.max(max,value);raw=line;state="Receiving";
      }
     }}
