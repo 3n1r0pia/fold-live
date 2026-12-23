@@ -42,6 +42,38 @@ public class LiveEngineAngleTest {
   for(int angle=0;angle<=180;angle+=7)assertTrue(engine.accept(angle,true,angle));
   for(int n=0;n<20;n++)assertTrue(engine.accept(175,false,200+n*32));
  }
+ /** Recorded on 2026-12-23: the closing hinge seemed to go back from 150 to 160 degrees for 8 ms. */
+ @Test public void aBurstOfTheFrozenEngineIsNotASilence(){
+  LiveEngineAngle engine=new LiveEngineAngle();
+  run(engine,new float[][]{{158,1,160,0},{158,1,160,0},{158,1,160,0},{154,1,160,0}});
+  for(int n=0;n<6;n++)assertTrue(engine.accept(150,true,1172));
+  for(int n=0;n<8;n++)assertFalse(engine.accept(160,false,1173));
+  assertTrue(engine.accept(146,true,1181));
+ }
+ @Test public void theFrozenValueIsRememberedThroughABurstOfTheOther(){
+  LiveEngineAngle engine=new LiveEngineAngle();
+  run(engine,new float[][]{{20,1,52,0},{20,1,52,0},{19,1,52,0},{18,1,52,0}});
+  for(int n=0;n<12;n++)assertTrue(engine.accept(15,true,1190));
+  for(int n=0;n<12;n++)assertFalse(engine.accept(52,false,1190));
+ }
+ @Test public void aPauseOfBothEnginesIsNotASilence(){
+  LiveEngineAngle engine=new LiveEngineAngle();
+  run(engine,new float[][]{{134,1,128,0},{131,1,128,0},{131,1,128,0},{122,0,128,1}});
+  for(int n=0;n<8;n++)assertFalse(engine.accept(128,true,1134));
+  assertFalse(engine.accept(128,false,1309));assertTrue(engine.accept(113,false,1309));
+ }
+ @Test public void anEngineThatReallyStopsAnsweringIsReplaced(){
+  LiveEngineAngle engine=new LiveEngineAngle();
+  run(engine,new float[][]{{40,1,90,0},{40,1,90,0},{42,1,90,0}});
+  boolean followed=false;for(int n=1;n<=8;n++)followed=engine.accept(90,false,1096+n*32);
+  assertTrue(followed);
+ }
+ @Test public void aRestartInTheMiddleOfAFoldKeepsTheFrozenValue(){
+  LiveEngineAngle engine=new LiveEngineAngle();
+  engine.accept(85,true,1000);engine.accept(94,false,1000);engine.accept(94,false,1013);
+  assertTrue(engine.accept(81,true,1013));
+  for(int n=0;n<6;n++){assertFalse(engine.accept(94,false,1016+n*4));assertTrue(engine.accept(81,true,1016+n*4));}
+ }
  @Test public void hiddenRepliesAreParsed(){
   String action="org.fold.live.wallpaperprobe.READ_5";
   String line="1.0 1 1 I SprWallpaper|FoldInteractive: onCommand: action="+action+", mCurrentAngle=41.0, isVisible=false";
